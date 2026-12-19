@@ -289,7 +289,7 @@ function render(){
  }
  const top=[h('span',{cls:'tag'},'第 '+S.r+' 輪・第 '+S.q+' 題・我是 '+S.me),
   h('div',{cls:'mean',style:'font-size:24px;font-weight:900;text-align:center'},role==='judge'?'你是這輪的想想（猜題者），請先出聲！':'這輪的想想（猜題者）：'+nm(D.judge)),h('p',{cls:'mut'},'這輪的詞：'),h('div',{cls:'word'},WORDS[D.w][0])];
- if(!host)top.push(status());
+ top.push(h('p',{cls:'net',style:'font-size:15px'},'目前分數：'+S.names.map(x=>x+' '+(Object.hasOwn(S.scores,x)?S.scores[x]:0)).join('・')+'（'+S.win+' 分獲勝）'));if(!host)top.push(status());
  if(S.q>PERM.length)top.push(h('p',{cls:'mut'},'題庫 '+PERM.length+' 題都出過了，開始重複。'));
  const idBox=h('div',{});const DECOY=['這段字和答案無關，只是讓你看起來在讀東西。眼睛跟著字慢慢移動，等倒數結束再放下手機，表情保持自然，不要急著抬頭。','趁現在想一想：這個詞聽起來像動物、像成語、像古代的東西，還是像某種理論？先決定一個方向，等一下開口才不會卡住。','瞎掰小技巧：講得具體一點，加一個小細節或例子，會比講得含糊更像真的。語氣要肯定，不要邊講邊笑。','假裝你正在讀一段很長的解釋，可以微微點頭，像是「原來如此」。倒數結束之前不要放下手機，也不要偷看別人。','老實人現在正在讀答案，你也要讀得一樣久。等一下可以先說「這個我剛好知道」，再慢慢把解釋講完。'];const drawId=()=>{clearInterval(peek);const left0=Math.ceil((S.until-Date.now())/1000);if(!S.show||left0<=0){if(S.show){S.show=false;save()}idBox.replaceChildren(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;S.until=Date.now()+S.sec*1000;save();drawId()}},'看我的身分（'+S.sec+' 秒）')),h('p',{cls:'mut'},host?'按最上面的「大家看身分」，所有人的手機會一起開始倒數，才看不出誰在讀答案。':'主持人會讓大家的手機同時顯示身分；需要的話也可以自己再看一次。'));return}const cd=h('span',{cls:'tag'},'請看著手機 '+left0+' 秒');const txt=role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，等一下現場掰一個像真的解釋！';idBox.replaceChildren(cd,h('div',{cls:'mean'},txt),role==='honest'?'':h('p',{cls:'mut'},DECOY[(S.r*7+S.q*3+me)%DECOY.length]));peek=setInterval(()=>{const l=Math.ceil((S.until-Date.now())/1000);if(l<=0)drawId();else cd.textContent='請看著手機 '+l+' 秒'},250)};drawId();top.push(idBox);
 
