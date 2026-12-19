@@ -170,7 +170,7 @@ const CATS=["古文","典故","文字","傳說","翻譯","理論","自然","動�
 const MAXN=20,MINN=3,MAXLEN=12,PFX='xiashuo-dahui-';const TURN_URL='';let ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];let iceReady=!TURN_URL;const iceWait=TURN_URL?fetch(TURN_URL).then(r=>r.ok?r.json():null).then(a=>{if(Array.isArray(a)&&a.length)ICE=a.filter(x=>x&&x.urls).concat(ICE)}).catch(()=>{}).finally(()=>{iceReady=true}):Promise.resolve();const peerOpts=()=>({debug:0,config:{iceServers:ICE}});
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const KEY='xiashuo-live-v1',ROOM='XSHDHA',OWNER='96329ff695d651f47a06d5e7e2d8862649b902eb452b75af2b844eb2b9541cc8';
-const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,sec:15,until:0,win:3,rand:0,end:0,hint:0,ok:false,owner:false,v:2,go:0,off:[],scores:{},done:{}});
+const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,sec:15,until:0,win:3,rand:0,end:0,hint:0,wait:[],ok:false,owner:false,v:2,go:0,off:[],scores:{},done:{}});
 let S=fresh();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function h(t,p={},...c){const e=document.createElement(t);for(const k in p){if(p[k]==null)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),p[k]);else if(k==='cls')e.className=p[k];else e.setAttribute(k,p[k])}for(const x of c.flat())if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)));return e}
@@ -179,19 +179,19 @@ function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t
 const PERM=(()=>{const R=rng(38183420),idx=WORDS.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx})();
 function jperm(n,c,sd){const R=rng(c*7919+n*131+sd),a=[];for(let i=1;i<=n;i++)a.push(i);for(let i=n-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}function deal(n,r,q,sd){let judge=(r-1)%n+1;if(sd){const c=Math.floor((r-1)/n),p=jperm(n,c,sd);if(c>0&&p[0]===jperm(n,c-1,sd)[n-1]){const t=p[0];p[0]=p[1];p[1]=t}judge=p[(r-1)%n]}const others=[];for(let s=1;s<=n;s++)if(s!==judge)others.push(s);const R=rng(r*7919+q*104729+n*31);R();return{w:PERM[(q-1)%PERM.length],judge,honest:others[Math.floor(R()*others.length)]}}
 const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,MAXLEN);
-function validNames(a){if(!Array.isArray(a))return null;const x=a.map(clean);if(x.length<MINN||x.length>MAXN||x.some(s=>!s)||new Set(x).size!==x.length)return null;return x}
+function validNames(a){if(!Array.isArray(a))return null;const x=a.map(clean);if(x.length<1||x.length>MAXN||x.some(s=>!s)||new Set(x).size!==x.length)return null;return x}
 const validRoom=c=>typeof c==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(c);
 function newRoom(){const a=new Uint32Array(6);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join('')}
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const act=()=>S.names.filter(x=>!S.off.includes(x));const nm=i=>act()[i-1]||'';
 function note(m){const c=app.querySelector('.card:last-child')||app;c.append(h('p',{cls:'mean'},m))}
-let timer=null,peek=null,hostTry=0;
+let timer=null,peek=null,hostTry=0;let want='',draft='',pickHook=null;
 // ---------- 連線 ----------
 let peer=null,conns=new Set(),hostConn=null,net='off',retry=null,wake=null;
 const linkFor=c=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',c);return u.toString()};
 function setNet(s){if(net===s)return;net=s;const el=document.getElementById('net');if(el)el.textContent=netText()}
 const netText=()=>S.role==='host'?(net==='on'?'● 主持中，'+conns.size+' 支手機連上':net==='wait'?'○ 準備中…':'○ 沒有連線，正在重試…'):(net==='on'?'● 已連上主持人':net==='wait'?'○ 連線中…':'○ 連不上主持人，正在重試…');
-function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q,sec:S.sec,off:S.off,go:S.go,rev:S.reveal,scores:S.scores,win:S.win,rand:S.rand,end:S.end,hint:S.hint,on:onList(),gone:Object.keys(quit)}}
+function stateMsg(){return{t:'state',names:S.names.map(clean).filter(Boolean),r:S.r,q:S.q,sec:S.sec,off:S.off,go:S.go,rev:S.reveal,scores:S.scores,win:S.win,rand:S.rand,end:S.end,hint:S.hint,on:onList(),gone:Object.keys(quit)}}
 function broadcast(){const m=stateMsg();for(const c of conns)if(c.open)try{c.send(m)}catch(e){}}
 function keepAwake(){try{navigator.wakeLock?.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(S.role==='host'&&S.phase==='play')keepAwake();if(peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}if(S.role==='player'&&(!hostConn||!hostConn.open))joinHost()}});
@@ -202,7 +202,7 @@ function startHost(){if(!iceReady){iceWait.then(startHost);return}
  peer.on('connection',c=>{
   if(conns.size>=40){c.on('open',()=>c.close());return}
   c.on('open',()=>{c.seen=Date.now();conns.add(c);try{c.send(stateMsg())}catch(e){}setNet('');setNet('on');refreshNet()});
-  c.on('data',d=>{c.seen=Date.now();if(d&&d.t==='bye'){if(c.who)quit[c.who]=1;c.who='';refreshClaims()}if(d&&d.t==='hello')try{c.send(stateMsg())}catch(e){}if(d&&d.t==='me'){const k=clean(d.name);c.who=S.names.map(clean).includes(k)?k:'';c.ok=d.ok===true;refreshClaims()}});// 玩家只能要名單，不能改遊戲
+  c.on('data',d=>{c.seen=Date.now();if(d&&d.t==='bye'){if(c.who)quit[c.who]=1;c.who='';refreshClaims()}if(d&&d.t==='add'){const k=clean(d.name);c.adds=(c.adds||0)+1;if(k&&c.adds<=5&&!S.names.map(clean).includes(k)&&S.names.length<MAXN){const mid=S.phase==='play'&&act().length>=MINN;S.names.push(k);if(mid){S.off.push(k);S.wait.push(k);toast(k+' 會從下一輪加入')}save();render();broadcast()}}if(d&&d.t==='hello')try{c.send(stateMsg())}catch(e){}if(d&&d.t==='me'){const k=clean(d.name);c.who=S.names.map(clean).includes(k)?k:'';c.ok=d.ok===true;refreshClaims()}});// 玩家只能要名單，不能改遊戲
   const gone=()=>{conns.delete(c);refreshNet();refreshClaims()};c.on('close',gone);c.on('error',gone);
  });
  peer.on('disconnected',()=>{setNet('off');setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(e){}},2000)});
@@ -231,18 +231,18 @@ function onState(d){seen=Date.now();fails=0;try{if(hostConn&&hostConn.open)hostC
  if(d&&d.t==='grant'){S.ok=d.ok===true;save();render();note(S.ok?'管理員已經同意你當主持人。':'管理員取消了你的主持人資格。');tellMe();return}if(!d||d.t!=='state')return;
  const names=validNames(d.names),r=parseInt(d.r,10),q=parseInt(d.q,10);
  if(!names||!(r>=1&&r<100000)||!(q>=1&&q<100000))return;// 收到的東西先檢查，不合格就丟掉
- const nmChanged=names.join('\n')!==S.names.join('\n'),off=(Array.isArray(d.off)?d.off.map(clean):[]).filter(x=>names.includes(x)),rnd=Math.min(2147483647,Math.max(0,parseInt(d.rand,10)||0)),changed=nmChanged||r!==S.r||q!==S.q||rnd!==S.rand||JSON.stringify(off)!==JSON.stringify(S.off);if(names.length-off.length<MINN)return;
+ const nmChanged=names.join('\n')!==S.names.join('\n'),off=(Array.isArray(d.off)?d.off.map(clean):[]).filter(x=>names.includes(x)),rnd=Math.min(2147483647,Math.max(0,parseInt(d.rand,10)||0)),changed=nmChanged||r!==S.r||q!==S.q||rnd!==S.rand||JSON.stringify(off)!==JSON.stringify(S.off);if(names.length-off.length<1)return;
  const sec=parseInt(d.sec,10);if(sec>=5&&sec<=60&&sec!==S.sec){S.sec=sec;save();if(!S.show&&S.phase==='play')setTimeout(render)}const first=!got;got=true;
- if(changed){if(nmChanged||(r===1&&q===1&&(S.r!==1||S.q!==1))){S.scores={};S.done={}}S.names=names;S.off=off;S.r=r;S.q=q;S.rand=rnd;S.show=false;S.reveal=false;
+ if(changed){if(nmChanged||(r===1&&q===1&&(S.r!==1||S.q!==1))){S.scores={};S.done={}}const a0=act().join('/')+'|'+S.r+'|'+S.q+'|'+S.rand;S.names=names;S.off=off;S.r=r;S.q=q;S.rand=rnd;if(a0!==act().join('/')+'|'+r+'|'+q+'|'+rnd){S.show=false;S.reveal=false}
   if(S.phase==='play'&&!names.includes(S.me))S.phase='pick';save()}
  if(first&&S.phase==='pick'&&S.me&&names.includes(S.me)){S.phase='play';save()}
- const go=Math.max(0,parseInt(d.go,10)||0),rev=d.rev===true;let re=false;const sc2={};if(d.scores&&typeof d.scores==='object')for(const k of names){const v=parseInt(d.scores[k],10);if(Object.hasOwn(d.scores,k)&&v>=-99&&v<=999)sc2[k]=v}const win=Math.min(99,Math.max(1,parseInt(d.win,10)||3));if(JSON.stringify(sc2)!==JSON.stringify(S.scores)||win!==S.win){S.scores=sc2;S.win=win;re=true}if(go!==S.go){if(go>S.go){S.show=true;S.until=Date.now()+S.sec*1000}S.go=go;re=true}if(Array.isArray(d.on))seeOn(d.on.slice(0,MAXN).map(clean).filter(x=>names.includes(x)),Array.isArray(d.gone)?d.gone.slice(0,MAXN).map(clean):[]);const hn=d.hint===1?1:0;if(hn!==S.hint){S.hint=hn;re=true}const en=Math.max(0,parseInt(d.end,10)||0);if(en!==S.end){if(en>S.end)S.show=false;S.end=en;re=true}if(rev!==S.reveal){S.reveal=rev;re=true}if(re)save();if(changed||first||re)render();tellMe();
+ const go=Math.max(0,parseInt(d.go,10)||0),rev=d.rev===true;let re=false;const sc2={};if(d.scores&&typeof d.scores==='object')for(const k of names){const v=parseInt(d.scores[k],10);if(Object.hasOwn(d.scores,k)&&v>=-99&&v<=999)sc2[k]=v}const win=Math.min(99,Math.max(1,parseInt(d.win,10)||3));if(JSON.stringify(sc2)!==JSON.stringify(S.scores)||win!==S.win){S.scores=sc2;S.win=win;re=true}if(go!==S.go){if(go>S.go){S.show=true;S.until=Date.now()+S.sec*1000}S.go=go;re=true}if(Array.isArray(d.on))seeOn(d.on.slice(0,MAXN).map(clean).filter(x=>names.includes(x)),Array.isArray(d.gone)?d.gone.slice(0,MAXN).map(clean):[]);const hn=d.hint===1?1:0;if(hn!==S.hint){S.hint=hn;re=true}const en=Math.max(0,parseInt(d.end,10)||0);if(en!==S.end){if(en>S.end)S.show=false;S.end=en;re=true}if(rev!==S.reveal){S.reveal=rev;re=true}if(re)save();if(want&&names.includes(want)){S.me=want;want='';S.phase='play';S.show=false;save();render()}else if(changed||first||re){if(S.phase==='pick'&&pickHook&&!first)pickHook();else render()}tellMe();
 }
 // ---------- 畫面 ----------
 function picker(list,onpick){const box=h('div',{cls:'pick'});const draw=()=>box.replaceChildren(...list().filter(Boolean).map(x=>h('button',{'aria-pressed':String(S.me===x),style:S.me===x?'background:var(--acc);font-weight:900':null,onclick:()=>{S.me=x;save();draw();onpick&&onpick()}},(S.me===x?'✓ ':'')+x)));draw();return{box,draw}}
 const status=()=>h('p',{cls:'net',id:'net'},netText());
 function render(){
- app.replaceChildren();clearInterval(timer);clearInterval(peek);claimHook=null;
+ app.replaceChildren();clearInterval(timer);clearInterval(peek);claimHook=null;pickHook=null;
  if(S.phase==='mode'){setTimeout(()=>toPlayer());return}if(false){
   const code=h('input',{type:'text',maxlength:'6',autocomplete:'off',autocapitalize:'characters',placeholder:'例如 K7PQ2M','aria-label':'房號',value:S.room&&S.role==='player'?S.room:''});
   app.append(card(h('h2',{},'開一局'),h('p',{cls:'mut'},'不用登入。主持人開房後，把連結傳給大家，每個人用自己的手機打開就會自動同步。'),
@@ -252,17 +252,17 @@ function render(){
   return;
  }
  if(S.phase==='names'){
-  const c=card(h('h2',{},'輸入玩家名字'),h('p',{cls:'mut'},'照座位順時針的順序輸入，這個順序就是輪流當想想的順序。建議用暱稱就好。有人暫時離開就按「暫停」，回來再按「恢復」，不用重打名字。'));
+  const c=card(h('h2',{},'輸入玩家名字'),h('p',{cls:'mut'},'先輸入你自己的名字就可以開始，其他人打開網址後可以自己輸入名字加入。也可以先幫大家建好名單：照座位順時針的順序輸入，這個順序就是輪流當想想的順序。空著的欄位會自動略過。'));
   const p={draw(){if(claimHook)claimHook()}};const list=h('div',{cls:'list'});claimHook=()=>{list.querySelectorAll('span[data-i]').forEach(e=>{const k=clean(S.names[+e.dataset.i]);const on=!!k&&(k===S.me||isClaimed(k));e.textContent=(S.off.includes(k)?'暫停中・':'')+(on?'✓ 已加入':'未加入');e.style.opacity=on?'1':'.55'});list.querySelectorAll('button[data-me]').forEach(e=>{const k=clean(S.names[+e.dataset.me]);const me=!!k&&k===S.me;e.textContent=me?'✓ 這是我':'這是我';e.style.background=me?'var(--acc)':'';e.style.color=me?'#1a1214':''});list.querySelectorAll('button[data-ok]').forEach(e=>{const k=clean(S.names[+e.dataset.ok]);let ok=!!k&&k===S.me;for(const c of conns)if(c.open&&c.who===k&&c.ok===true)ok=true;e.textContent=ok?'✓ 可主持':'設為可主持'})};
   const sm='min-height:36px;padding:0 12px;font-size:14px;flex:none';const drawList=()=>{list.replaceChildren(...S.names.map((v,i)=>h('div',{style:'display:grid;gap:4px'},h('div',{cls:'p'},
    h('input',{type:'text',maxlength:String(MAXLEN),autocomplete:'off',placeholder:'第 '+(i+1)+' 位的名字','aria-label':'第 '+(i+1)+' 位玩家的名字',style:S.off.includes(clean(v))?'opacity:.45':null,value:v,oninput:e=>{const old=clean(S.names[i]);S.names[i]=e.target.value;if(S.me&&S.me===old)S.me=clean(e.target.value);if(old&&S.off.includes(old))S.off=S.off.map(x=>x===old?clean(e.target.value):x);save();p.draw()}}),
-   h('button',{cls:'ghost','aria-pressed':String(S.off.includes(clean(v))),onclick:()=>{const k=clean(S.names[i]);if(!k)return;S.off=S.off.includes(k)?S.off.filter(x=>x!==k):S.off.concat(k);save();drawList()}},S.off.includes(clean(v))?'恢復':'暫停'),S.names.length>MINN?h('button',{cls:'ghost','aria-label':'刪掉第 '+(i+1)+' 位',onclick:()=>{const k=clean(S.names[i]);if(k===S.me)S.me='';S.off=S.off.filter(x=>x!==k);S.names.splice(i,1);save();drawList();p.draw()}},'✕'):null),h('div',{cls:'p',style:'flex-wrap:wrap'},h('span',{'data-i':String(i),style:'font-size:13px;font-weight:700;flex:1'},''),h('button',{cls:'ghost','data-me':String(i),style:sm,onclick:()=>{const k=clean(S.names[i]);if(!k)return;S.me=k;save();if(claimHook)claimHook()}},'這是我'),S.owner?h('button',{cls:'ghost','data-ok':String(i),style:sm,onclick:()=>{const k=clean(S.names[i]);if(!k||k===S.me)return;let any=false,cur=false;for(const c of conns)if(c.open&&c.who===k){any=true;cur=cur||c.ok===true}if(!any){note('要等他加入之後才能設定。');return}for(const c of conns)if(c.open&&c.who===k){c.ok=!cur;try{c.send({t:'grant',ok:!cur})}catch(e){}}if(claimHook)claimHook()}},'設為可主持'):null))));if(claimHook)claimHook()};
+   h('button',{cls:'ghost','aria-pressed':String(S.off.includes(clean(v))),onclick:()=>{const k=clean(S.names[i]);if(!k)return;S.off=S.off.includes(k)?S.off.filter(x=>x!==k):S.off.concat(k);save();drawList()}},S.off.includes(clean(v))?'恢復':'暫停'),S.names.length>1?h('button',{cls:'ghost','aria-label':'刪掉第 '+(i+1)+' 位',onclick:()=>{const k=clean(S.names[i]);if(k===S.me)S.me='';S.off=S.off.filter(x=>x!==k);S.names.splice(i,1);save();drawList();p.draw()}},'✕'):null),h('div',{cls:'p',style:'flex-wrap:wrap'},h('span',{'data-i':String(i),style:'font-size:13px;font-weight:700;flex:1'},''),h('button',{cls:'ghost','data-me':String(i),style:sm,onclick:()=>{const k=clean(S.names[i]);if(!k)return;S.me=k;save();if(claimHook)claimHook()}},'這是我'),S.owner?h('button',{cls:'ghost','data-ok':String(i),style:sm,onclick:()=>{const k=clean(S.names[i]);if(!k||k===S.me)return;let any=false,cur=false;for(const c of conns)if(c.open&&c.who===k){any=true;cur=cur||c.ok===true}if(!any){note('要等他加入之後才能設定。');return}for(const c of conns)if(c.open&&c.who===k){c.ok=!cur;try{c.send({t:'grant',ok:!cur})}catch(e){}}if(claimHook)claimHook()}},'設為可主持'):null))));if(claimHook)claimHook()};
   drawList();
   c.append(list,h('div',{cls:'row'},h('button',{cls:'ghost',onclick:e=>{if(S.names.length>=MAXN){note('最多 '+MAXN+' 位。');return}S.names.push('');save();drawList();p.draw();list.lastChild?.querySelector('input')?.focus()}},'＋ 加一位')),
    (()=>{const lab=h('span',{style:'flex:1;font-weight:700'},'勝利分數：'+S.win+' 分');const ch=d=>{S.win=Math.min(99,Math.max(1,S.win+d));lab.textContent='勝利分數：'+S.win+' 分';save()};return h('div',{cls:'row',style:'align-items:center'},lab,h('button',{cls:'ghost',style:'flex:none','aria-label':'勝利分數減 1',onclick:()=>ch(-1)},'－'),h('button',{cls:'ghost',style:'flex:none','aria-label':'勝利分數加 1',onclick:()=>ch(1)},'＋'))})(),
    h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(peer){S.phase='play';save();render()}else toPlayer()}},'← 返回'),h('button',{onclick:()=>{
-    const x=validNames(S.names);if(!x){note('請確認：至少 3 位，每個名字都要填（最多 '+MAXLEN+' 個字），而且不能重複。');return}
-    if(!x.includes(S.me)){note('請在名單上你的名字底下按「這是我」。');return}S.off=S.off.map(clean).filter(k=>x.includes(k));if(S.off.includes(S.me)){note('主持人不能暫停自己。');return}if(x.length-S.off.length<MINN){note('至少要有 3 位沒有暫停的玩家。');return}
+    const x=validNames(S.names.filter(v=>clean(v)));if(!x){note('請確認：至少要填你自己的名字（最多 '+MAXLEN+' 個字），而且名字不能重複。');return}
+    if(!x.includes(S.me)){note('請在名單上你的名字底下按「這是我」。');return}S.off=S.off.map(clean).filter(k=>x.includes(k));if(S.off.includes(S.me)){note('主持人不能暫停自己。');return}S.off=S.off.filter(k=>!S.wait.includes(k));S.wait=[];
     const renamed=x.join('\n')!==S.names.join('\n');S.names=x;
     S.room=ROOM;
     
@@ -272,16 +272,16 @@ function render(){
  if(S.phase==='pick'){
   const c=card(h('h2',{},'加入遊戲'),status());
   if(!got)c.append(h('p',{cls:'mean'},'正在等主持人的名單…主持人的手機要開著這個頁面、螢幕不要關。'));
-  else{c.append(h('p',{cls:'mut'},'點你自己的名字：'));const p=picker(()=>S.names);c.append(p.box,h('div',{cls:'row'},h('button',{onclick:()=>{if(!S.names.includes(S.me)){note('請點一下你自己的名字。');return}S.phase='play';S.show=false;save();render();tellMe()}},'加入')))}
+  else{c.append(h('p',{cls:'mut'},'點你自己的名字，再按「加入」：'));const p=picker(()=>S.names);c.append(p.box,h('div',{cls:'row'},h('button',{onclick:()=>{if(!S.names.includes(S.me)){note('請點一下你自己的名字。');return}S.phase='play';S.show=false;save();render();tellMe()}},'加入')),(()=>{const inp=h('input',{type:'text',maxlength:String(MAXLEN),autocomplete:'off',placeholder:'輸入你的名字','aria-label':'輸入你的名字',value:draft,oninput:e=>{draft=e.target.value}});return h('div',{},h('p',{cls:'mut',style:'margin:16px 0 6px'},'名單上沒有你？輸入名字加入：'),h('div',{cls:'p'},inp,h('button',{cls:'ghost',onclick:()=>{const k=clean(inp.value);if(!k){note('請先輸入名字。');return}draft='';if(S.names.includes(k)){S.me=k;S.phase='play';S.show=false;save();render();tellMe();return}if(S.names.length>=MAXN){note('名單滿了，最多 '+MAXN+' 位。');return}want=k;try{if(hostConn&&hostConn.open)hostConn.send({t:'add',name:k})}catch(e){}note('正在加入…')}},'新增並加入')))})());pickHook=()=>p.draw()}
   if(S.ok)c.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(!got)toHost();else ask('接手當主持人？','原本的主持人還在線上的話會接手失敗。',toHost)}},got?'我來當主持人':'現在沒有主持人，我來主持')));else if(!got)c.append(h('p',{cls:'mut'},'有主持人上線後會自動連上。想當主持人，要先請管理員在名單上把你設為「可主持」。'));
   app.append(c);return;
  }
  // play
- const A=act(),n=A.length,me=A.indexOf(S.me)+1;if(me<1&&S.names.includes(S.me)&&S.role!=='host'){app.append(card(h('h2',{},'你暫停中'),status(),h('p',{cls:'mean'},'主持人把你設成暫停。恢復之後，這個畫面會自動回到遊戲。')));return}
+ const A=act(),n=A.length,me=A.indexOf(S.me)+1;if(me<1&&S.names.includes(S.me)&&S.role!=='host'){app.append(card(h('h2',{},'等下一輪'),status(),h('p',{cls:'mean'},'你目前不在這一輪裡。剛加入的人會從下一輪開始；如果是被主持人暫停，恢復後會自動回到遊戲。'),h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render();tellMe()}},'換人'))));return}
  if(me<1){S.phase=S.role==='host'?'names':'pick';save();render();return}
  const host=S.role==='host';
- const D=deal(n,S.r,S.q,S.rand),role=me===D.judge?'judge':me===D.honest?'honest':'bluff';
- const move=(dr,dq)=>{if(!host)return;S.r=Math.max(1,S.r+dr);S.q=Math.max(1,S.q+dq);S.go=0;S.show=false;S.reveal=false;save();render();scrollTo(0,0);broadcast()};
+ if(n<MINN){app.append(card(h('h2',{},'等大家加入'),status(),h('p',{cls:'mean'},'目前 '+n+' 人：'+A.join('、')+'。至少要 3 人才能開始。'),h('p',{cls:'mut'},host?'把網址傳給大家，他們打開後輸入自己的名字就會加入。人到齊後這裡會自動開始。':'等其他人加入，人到齊後這裡會自動開始。'),host?h('div',{cls:'row'},h('button',{onclick:async()=>{const link=linkFor(S.room);try{if(navigator.share){await navigator.share({title:'瞎掰王',text:'來玩瞎掰王',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結'),h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:leave},'我不當主持人了')):h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render();tellMe()}},'換人'))));return}const D=deal(n,S.r,S.q,S.rand),role=me===D.judge?'judge':me===D.honest?'honest':'bluff';
+ const move=(dr,dq)=>{if(!host)return;if(dr>0&&S.wait.length){S.off=S.off.filter(k=>!S.wait.includes(k));S.wait=[]}S.r=Math.max(1,S.r+dr);S.q=Math.max(1,S.q+dq);S.go=0;S.show=false;S.reveal=false;save();render();scrollTo(0,0);broadcast()};
  if(host){
   const link=linkFor(S.room);
   var ctl=(h('div',{},h('div',{style:'display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0'},h('button',{style:'padding:10px 4px;font-size:16px',onclick:()=>{S.go=(S.go||0)+1;S.show=true;S.until=Date.now()+S.sec*1000;save();broadcast();drawId()}},'① 看身分'),h('button',{style:'padding:10px 4px;font-size:16px',disabled:S.reveal?'':null,onclick:()=>{S.reveal=true;save();render();broadcast()}},S.reveal?'② 已公布':'② 公布'),h('button',{style:'padding:10px 4px;font-size:16px',onclick:()=>move(1,1)},'③ 下一輪'))));var setCard=(card(h('h2',{},'分享'),h('p',{cls:'mut'},'大家打開同一個網址就會自動加入，也可以用下面的按鈕把連結傳出去。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
@@ -312,7 +312,7 @@ function render(){
  if(host)tc.append(sc);else app.append(sc);
  const bottom=card();
  if(host)app.append(setCard);if(host)bottom.append(
-  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{ask('重新開始？','所有人的分數會歸零，回到第 1 輪，題目接著出新的。',()=>{if(S.rand)S.rand=1+Math.floor(Math.random()*2000000000);S.r=1;S.q=S.q+1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast();note('已重新開始，分數歸零。')})}},'重新開始')));
+  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{ask('重新開始？','所有人的分數會歸零，回到第 1 輪，題目接著出新的。',()=>{S.off=S.off.filter(k=>!S.wait.includes(k));S.wait=[];if(S.rand)S.rand=1+Math.floor(Math.random()*2000000000);S.r=1;S.q=S.q+1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast();note('已重新開始，分數歸零。')})}},'重新開始')));
  else bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render();tellMe()}},'換人'),h('button',{cls:'ghost',onclick:()=>ask('退出不玩？','主持人和大家會收到通知。想回來再點自己的名字就可以。',()=>{try{if(hostConn&&hostConn.open)hostConn.send({t:'bye'})}catch(e){}try{if(wake)wake.release()}catch(e){}S.me='';S.phase='pick';S.show=false;save();render();note('你已退出。想回來再點自己的名字。')})},'退出不玩')));
  if(host)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'我不當主持人了')));else if(S.ok)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{ask('接手當主持人？','原本的主持人還在線上的話會接手失敗。',toHost)}},'我來當主持人')));
  app.append(bottom);
@@ -324,8 +324,8 @@ function ask(t,d,f){document.getElementById('ask')?.remove();const o=h('div',{id
 (function start(){
  try{const src=JSON.parse(localStorage.getItem(KEY)||'null');if(src&&typeof src==='object'){const f=fresh();for(const k in f)if(k in src)f[k]=src[k];
   f.role=f.role==='host'||f.role==='player'?f.role:'';f.room=validRoom(f.room)?f.room:'';f.r=Math.max(1,parseInt(f.r)||1);f.q=Math.max(1,parseInt(f.q)||1);
-  if(!Array.isArray(f.names))f.names=fresh().names;f.names=f.names.slice(0,MAXN).map(x=>String(x??'').slice(0,MAXLEN));while(f.names.length<MINN)f.names.push('');
-  f.me=clean(f.me);f.off=(Array.isArray(f.off)?f.off.map(clean):[]).filter(x=>f.names.map(clean).includes(x));f.sec=Math.min(60,Math.max(5,parseInt(f.sec)||15));f.until=Number(f.until)||0;f.go=Math.max(0,parseInt(f.go)||0);f.rand=Math.min(2147483647,Math.max(0,parseInt(f.rand)||0));f.end=Math.max(0,parseInt(f.end)||0);f.hint=f.hint===1?1:0;f.ok=f.ok===true||(src.v!==2&&src.role==='host');f.owner=f.owner===true;f.v=2;f.win=Math.min(99,Math.max(1,parseInt(f.win)||3));if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
+  if(!Array.isArray(f.names))f.names=fresh().names;f.names=f.names.slice(0,MAXN).map(x=>String(x??'').slice(0,MAXLEN));if(f.phase==='play')f.names=f.names.map(clean).filter(Boolean);while(f.phase!=='play'&&f.names.length<MINN)f.names.push('');
+  f.me=clean(f.me);f.off=(Array.isArray(f.off)?f.off.map(clean):[]).filter(x=>f.names.map(clean).includes(x));f.sec=Math.min(60,Math.max(5,parseInt(f.sec)||15));f.until=Number(f.until)||0;f.go=Math.max(0,parseInt(f.go)||0);f.rand=Math.min(2147483647,Math.max(0,parseInt(f.rand)||0));f.end=Math.max(0,parseInt(f.end)||0);f.hint=f.hint===1?1:0;f.wait=Array.isArray(f.wait)?f.wait.map(clean).slice(0,MAXN):[];f.ok=f.ok===true||(src.v!==2&&src.role==='host');f.owner=f.owner===true;f.v=2;f.win=Math.min(99,Math.max(1,parseInt(f.win)||3));if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
   if(!['mode','names','pick','play'].includes(f.phase))f.phase='mode';S=f}}catch(e){}
  if(S.room)S.room=ROOM;const qs=new URLSearchParams(location.search).get('room');const c=qs?ROOM:'';
  if(validRoom(c)&&!(S.role==='host'&&S.room===c)){if(S.role!=='player'||S.room!==c){S.role='player';S.room=c;S.me='';S.phase='pick'}}
