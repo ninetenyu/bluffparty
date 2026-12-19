@@ -170,7 +170,7 @@ const app=document.getElementById('app');
 const MAXN=9,MINN=3,MAXLEN=12,PFX='xiashuo-dahui-';const TURN_URL='';let ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];let iceReady=!TURN_URL;const iceWait=TURN_URL?fetch(TURN_URL).then(r=>r.ok?r.json():null).then(a=>{if(Array.isArray(a)&&a.length)ICE=a.filter(x=>x&&x.urls).concat(ICE)}).catch(()=>{}).finally(()=>{iceReady=true}):Promise.resolve();const peerOpts=()=>({debug:0,config:{iceServers:ICE}});
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const KEY='xiashuo-live-v1';
-const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,scores:{},done:{}});
+const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,sec:15,until:0,scores:{},done:{}});
 let S=fresh();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function h(t,p={},...c){const e=document.createElement(t);for(const k in p){if(p[k]==null)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),p[k]);else if(k==='cls')e.className=p[k];else e.setAttribute(k,p[k])}for(const x of c.flat())if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)));return e}
@@ -185,13 +185,13 @@ function newRoom(){const a=new Uint32Array(6);crypto.getRandomValues(a);return A
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const nm=i=>S.names[i-1]||'';
 function note(m){const c=app.querySelector('.card:last-child')||app;c.append(h('p',{cls:'mean'},m))}
-let timer=null;
+let timer=null,peek=null;
 // ---------- 連線 ----------
 let peer=null,conns=new Set(),hostConn=null,net='off',retry=null,wake=null;
 const linkFor=c=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',c);return u.toString()};
 function setNet(s){if(net===s)return;net=s;const el=document.getElementById('net');if(el)el.textContent=netText()}
 const netText=()=>S.role==='host'?(net==='on'?'● 已開房，'+conns.size+' 支手機連上':net==='wait'?'○ 開房中…':'○ 沒有連線，正在重試…'):(net==='on'?'● 已連上主持人':net==='wait'?'○ 連線中…':'○ 連不上主持人，正在重試…');
-function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q}}
+function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q,sec:S.sec}}
 function broadcast(){const m=stateMsg();for(const c of conns)if(c.open)try{c.send(m)}catch(e){}}
 function keepAwake(){try{navigator.wakeLock?.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(S.role==='host'&&S.phase==='play')keepAwake();if(peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}if(S.role==='player'&&(!hostConn||!hostConn.open))joinHost()}});
@@ -232,7 +232,7 @@ function onState(d){
  const names=validNames(d.names),r=parseInt(d.r,10),q=parseInt(d.q,10);
  if(!names||!(r>=1&&r<100000)||!(q>=1&&q<100000))return;// 收到的東西先檢查，不合格就丟掉
  const nmChanged=names.join('\n')!==S.names.join('\n'),changed=nmChanged||r!==S.r||q!==S.q;
- const first=!got;got=true;
+ const sec=parseInt(d.sec,10);if(sec>=5&&sec<=60&&sec!==S.sec){S.sec=sec;save();if(!S.show&&S.phase==='play')setTimeout(render)}const first=!got;got=true;
  if(changed){if(nmChanged||(r===1&&q===1&&(S.r!==1||S.q!==1))){S.scores={};S.done={}}S.names=names;S.r=r;S.q=q;S.show=false;S.reveal=false;
   if(S.phase==='play'&&!names.includes(S.me))S.phase='pick';save()}
  if(first&&S.phase==='pick'&&S.me&&names.includes(S.me)){S.phase='play';save()}
@@ -242,7 +242,7 @@ function onState(d){
 function picker(list,onpick){const box=h('div',{cls:'pick'});const draw=()=>box.replaceChildren(...list().filter(Boolean).map(x=>h('button',{'aria-pressed':String(S.me===x),style:S.me===x?'background:var(--acc);font-weight:900':null,onclick:()=>{S.me=x;save();draw();onpick&&onpick()}},(S.me===x?'✓ ':'')+x)));draw();return{box,draw}}
 const status=()=>h('p',{cls:'net',id:'net'},netText());
 function render(){
- app.replaceChildren();clearInterval(timer);
+ app.replaceChildren();clearInterval(timer);clearInterval(peek);
  if(S.phase==='mode'){
   const code=h('input',{type:'text',maxlength:'6',autocomplete:'off',autocapitalize:'characters',placeholder:'例如 K7PQ2M','aria-label':'房號',value:S.room&&S.role==='player'?S.room:''});
   app.append(card(h('h2',{},'開一局'),h('p',{cls:'mut'},'不用登入。主持人開房後，把連結傳給大家，每個人用自己的手機打開就會自動同步。'),
@@ -285,14 +285,14 @@ function render(){
  if(host){
   const link=linkFor(S.room);
   app.append(card(h('h2',{},'房號 '+S.room),status(),h('p',{cls:'mut'},'把連結傳給大家，或請大家在首頁輸入房號。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
-   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會，房號 '+S.room,url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結'))));
+   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會，房號 '+S.room,url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結')),(()=>{const lab=h('span',{},'看身分秒數：'+S.sec+' 秒');const ch=d=>{S.sec=Math.min(60,Math.max(5,S.sec+d));lab.textContent='看身分秒數：'+S.sec+' 秒';save();broadcast();if(!S.show)drawId()};return h('div',{cls:'row',style:'align-items:center'},h('button',{cls:'ghost','aria-label':'減少 5 秒',onclick:()=>ch(-5)},'－5'),lab,h('button',{cls:'ghost','aria-label':'增加 5 秒',onclick:()=>ch(5)},'＋5'))})()));
  }
  const top=[h('span',{cls:'tag'},'第 '+S.r+' 輪・第 '+S.q+' 題・我是 '+S.me),
   h('h2',{},'猜題者：'+nm(D.judge)+(role==='judge'?'（就是你）':'')),h('p',{cls:'mut'},'這輪的詞：'),h('div',{cls:'word'},WORDS[D.w][0])];
  if(!host)top.push(status());
  if(S.q>PERM.length)top.push(h('p',{cls:'mut'},'題庫 '+PERM.length+' 題都出過了，開始重複。'));
- if(!S.show)top.push(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;save();render()}},'看我的身分')));
- else top.push(h('div',{cls:'mean'},role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，現場掰一個像真的解釋！'),h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.show=false;save();render()}},'蓋起來')));
+ const idBox=h('div',{});const DECOY=['這段字和答案無關，只是讓你看起來在讀東西。眼睛跟著字慢慢移動，等倒數結束再放下手機，表情保持自然，不要急著抬頭。','趁現在想一想：這個詞聽起來像動物、像成語、像古代的東西，還是像某種理論？先決定一個方向，等一下開口才不會卡住。','瞎掰小技巧：講得具體一點，加一個小細節或例子，會比講得含糊更像真的。語氣要肯定，不要邊講邊笑。','假裝你正在讀一段很長的解釋，可以微微點頭，像是「原來如此」。倒數結束之前不要放下手機，也不要偷看別人。','老實人現在正在讀答案，你也要讀得一樣久。等一下可以先說「這個我剛好知道」，再慢慢把解釋講完。'];const drawId=()=>{clearInterval(peek);const left0=Math.ceil((S.until-Date.now())/1000);if(!S.show||left0<=0){if(S.show){S.show=false;save()}idBox.replaceChildren(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;S.until=Date.now()+S.sec*1000;save();drawId()}},'看我的身分（'+S.sec+' 秒）')),h('p',{cls:'mut'},'大家一起按、一起看到倒數結束，才看不出誰在讀答案。'));return}const cd=h('span',{cls:'tag'},'請看著手機 '+left0+' 秒');const txt=role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，等一下現場掰一個像真的解釋！';idBox.replaceChildren(cd,h('div',{cls:'mean'},txt),role==='honest'?null:h('p',{cls:'mut'},DECOY[(S.r*7+S.q*3+me)%DECOY.length]));peek=setInterval(()=>{const l=Math.ceil((S.until-Date.now())/1000);if(l<=0)drawId();else cd.textContent='請看著手機 '+l+' 秒'},250)};drawId();top.push(idBox);
+
  if(host)top.push(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>move(0,1)},'有人知道這題，換一題')),h('p',{cls:'mut'},'大家的手機會跟著你換題。'));
  else top.push(h('p',{cls:'mut'},'換題和下一輪由主持人控制，你的手機會自動跟上。'));
  app.append(card(...top));
@@ -325,7 +325,7 @@ function leave(){if(!confirm(S.role==='host'?'確定要關房嗎？大家的手�
  try{const src=JSON.parse(localStorage.getItem(KEY)||'null');if(src&&typeof src==='object'){const f=fresh();for(const k in f)if(k in src)f[k]=src[k];
   f.role=f.role==='host'||f.role==='player'?f.role:'';f.room=validRoom(f.room)?f.room:'';f.r=Math.max(1,parseInt(f.r)||1);f.q=Math.max(1,parseInt(f.q)||1);
   if(!Array.isArray(f.names))f.names=fresh().names;f.names=f.names.slice(0,MAXN).map(x=>String(x??'').slice(0,MAXLEN));while(f.names.length<MINN)f.names.push('');
-  f.me=clean(f.me);if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
+  f.me=clean(f.me);f.sec=Math.min(60,Math.max(5,parseInt(f.sec)||15));f.until=Number(f.until)||0;if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
   if(!['mode','names','pick','play'].includes(f.phase))f.phase='mode';S=f}}catch(e){}
  const qs=new URLSearchParams(location.search).get('room');const c=qs?qs.toUpperCase():'';
  if(validRoom(c)&&!(S.role==='host'&&S.room===c)){if(S.role!=='player'||S.room!==c){S.role='player';S.room=c;S.me='';S.phase='pick'}}
