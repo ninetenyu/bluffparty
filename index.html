@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>瞎說大會</title>
+<title>瞎掰王</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#b3122e,#4a0614);--card:light-dark(#fff,#1d0a0e);--ink:light-dark(#1a1214,#f6eeee);--on:#fff;--acc:#ffd23f;--mut:light-dark(#6b5a5d,#b9a6aa)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -46,7 +46,7 @@ main{max-width:560px;margin:auto;padding:8px 16px 40px}
 </style>
 </head>
 <body>
-<header><h1>瞎說大會</h1><small>每人用自己的手機・不用登入</small></header>
+<header><h1>瞎掰王</h1><small>每人用自己的手機・不用登入</small></header>
 <main id="app"></main>
 <main><details class="rules"><summary>怎麼玩？</summary>
 <p>大家打開同一個網址就會自動加入同一個房間，點自己的名字就能玩。要有一位主持人在線上：主持人照座位順時針的順序輸入大家的名字，換題和下一輪都會自動同步。想當主持人要先由管理員在名單上設為「可主持」。</p>
@@ -285,7 +285,7 @@ function render(){
  if(host){
   const link=linkFor(S.room);
   app.append(card(h('h2',{},'主持人操作'),status(),h('p',{cls:'net',id:'miss'},missText()),h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px'},h('button',{style:'padding:10px 6px',onclick:()=>{S.go=(S.go||0)+1;S.show=true;S.until=Date.now()+S.sec*1000;save();broadcast();drawId()}},'① 大家看身分'),h('button',{cls:'ghost',style:'padding:10px 6px',onclick:()=>move(0,1)},'換一題'),h('button',{style:'padding:10px 6px',disabled:S.reveal?'':null,onclick:()=>{S.reveal=true;save();render();broadcast()}},S.reveal?'② 已公布':'② 公布答案'),h('button',{style:'padding:10px 6px',onclick:()=>move(1,1)},'③ 下一輪')),h('p',{cls:'mut'},'照 ①②③ 的順序按；有人知道這題就按「換一題」。分數在下面記。')));var setCard=(card(h('h2',{},'分享與設定'),h('p',{cls:'mut'},'大家打開同一個網址就會自動加入，也可以用下面的按鈕把連結傳出去。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
-   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結')),(()=>{const lab=h('span',{},'看身分秒數：'+S.sec+' 秒');const ch=d=>{S.sec=Math.min(60,Math.max(5,S.sec+d));lab.textContent='看身分秒數：'+S.sec+' 秒';save();broadcast();if(!S.show)drawId()};return h('div',{cls:'row',style:'align-items:center'},h('button',{cls:'ghost','aria-label':'減少 5 秒',onclick:()=>ch(-5)},'－5'),lab,h('button',{cls:'ghost','aria-label':'增加 5 秒',onclick:()=>ch(5)},'＋5'))})()));
+   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎掰王',text:'來玩瞎掰王',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結')),(()=>{const lab=h('span',{},'看身分秒數：'+S.sec+' 秒');const ch=d=>{S.sec=Math.min(60,Math.max(5,S.sec+d));lab.textContent='看身分秒數：'+S.sec+' 秒';save();broadcast();if(!S.show)drawId()};return h('div',{cls:'row',style:'align-items:center'},h('button',{cls:'ghost','aria-label':'減少 5 秒',onclick:()=>ch(-5)},'－5'),lab,h('button',{cls:'ghost','aria-label':'增加 5 秒',onclick:()=>ch(5)},'＋5'))})()));
  }
  const top=[h('span',{cls:'tag'},'第 '+S.r+' 輪・第 '+S.q+' 題・我是 '+S.me),
   h('div',{cls:'mean',style:'font-size:24px;font-weight:900;text-align:center'},role==='judge'?'你是這輪的想想（猜題者），請先出聲！':'這輪的想想（猜題者）：'+nm(D.judge)),h('p',{cls:'mut'},'這輪的詞：'),h('div',{cls:'word'},WORDS[D.w][0])];
