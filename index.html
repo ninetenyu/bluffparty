@@ -169,8 +169,8 @@ const WORDS=[
 const app=document.getElementById('app');
 const MAXN=20,MINN=3,MAXLEN=12,PFX='xiashuo-dahui-';const TURN_URL='';let ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];let iceReady=!TURN_URL;const iceWait=TURN_URL?fetch(TURN_URL).then(r=>r.ok?r.json():null).then(a=>{if(Array.isArray(a)&&a.length)ICE=a.filter(x=>x&&x.urls).concat(ICE)}).catch(()=>{}).finally(()=>{iceReady=true}):Promise.resolve();const peerOpts=()=>({debug:0,config:{iceServers:ICE}});
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const KEY='xiashuo-live-v1';
-const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,sec:15,until:0,off:[],scores:{},done:{}});
+const KEY='xiashuo-live-v1',ROOM='XSHDHA';
+const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,sec:15,until:0,go:0,off:[],scores:{},done:{}});
 let S=fresh();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function h(t,p={},...c){const e=document.createElement(t);for(const k in p){if(p[k]==null)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),p[k]);else if(k==='cls')e.className=p[k];else e.setAttribute(k,p[k])}for(const x of c.flat())if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)));return e}
@@ -185,20 +185,20 @@ function newRoom(){const a=new Uint32Array(6);crypto.getRandomValues(a);return A
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const act=()=>S.names.filter(x=>!S.off.includes(x));const nm=i=>act()[i-1]||'';
 function note(m){const c=app.querySelector('.card:last-child')||app;c.append(h('p',{cls:'mean'},m))}
-let timer=null,peek=null;
+let timer=null,peek=null,hostTry=0;
 // ---------- 連線 ----------
 let peer=null,conns=new Set(),hostConn=null,net='off',retry=null,wake=null;
 const linkFor=c=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',c);return u.toString()};
 function setNet(s){if(net===s)return;net=s;const el=document.getElementById('net');if(el)el.textContent=netText()}
 const netText=()=>S.role==='host'?(net==='on'?'● 已開房，'+conns.size+' 支手機連上':net==='wait'?'○ 開房中…':'○ 沒有連線，正在重試…'):(net==='on'?'● 已連上主持人':net==='wait'?'○ 連線中…':'○ 連不上主持人，正在重試…');
-function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q,sec:S.sec,off:S.off}}
+function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q,sec:S.sec,off:S.off,go:S.go,rev:S.reveal}}
 function broadcast(){const m=stateMsg();for(const c of conns)if(c.open)try{c.send(m)}catch(e){}}
 function keepAwake(){try{navigator.wakeLock?.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(S.role==='host'&&S.phase==='play')keepAwake();if(peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}if(S.role==='player'&&(!hostConn||!hostConn.open))joinHost()}});
 function startHost(){if(!iceReady){iceWait.then(startHost);return}
  if(peer)return;setNet('wait');
  peer=new Peer(PFX+S.room,peerOpts());
- peer.on('open',()=>{setNet('on');render()});
+ peer.on('open',()=>{hostTry=0;setNet('on');render()});
  peer.on('connection',c=>{
   if(conns.size>=40){c.on('open',()=>c.close());return}
   c.on('open',()=>{conns.add(c);try{c.send(stateMsg())}catch(e){}setNet('');setNet('on');refreshNet()});
@@ -207,7 +207,7 @@ function startHost(){if(!iceReady){iceWait.then(startHost);return}
  });
  peer.on('disconnected',()=>{setNet('off');setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(e){}},2000)});
  peer.on('error',e=>{
-  if(e.type==='unavailable-id'){peer.destroy();peer=null;setNet('off');note('這個房號正在被使用（可能是你另一個分頁還開著）。關掉其他分頁後重新整理，或按「關房、回首頁」再重新開房。');return}
+  if(e.type==='unavailable-id'){peer.destroy();peer=null;setNet('off');if((hostTry=(hostTry||0)+1)<=4){setTimeout(startHost,4000);return}note('已經有另一支手機在當主持人（或你另一個分頁還開著）。同一時間只能有一位主持人：請對方先關房，或你回首頁改按「加入」。');return}
   if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed'){setNet('off');clearTimeout(retry);retry=setTimeout(()=>{if(peer&&!peer.destroyed&&peer.disconnected)try{peer.reconnect()}catch(x){}},3000)}
  });
 }
@@ -236,7 +236,7 @@ function onState(d){
  if(changed){if(nmChanged||(r===1&&q===1&&(S.r!==1||S.q!==1))){S.scores={};S.done={}}S.names=names;S.off=off;S.r=r;S.q=q;S.show=false;S.reveal=false;
   if(S.phase==='play'&&!names.includes(S.me))S.phase='pick';save()}
  if(first&&S.phase==='pick'&&S.me&&names.includes(S.me)){S.phase='play';save()}
- if(changed||first)render();
+ const go=Math.max(0,parseInt(d.go,10)||0),rev=d.rev===true;let re=false;if(go!==S.go){if(go>S.go){S.show=true;S.until=Date.now()+S.sec*1000}S.go=go;re=true}if(rev!==S.reveal){S.reveal=rev;re=true}if(re)save();if(changed||first||re)render();
 }
 // ---------- 畫面 ----------
 function picker(list,onpick){const box=h('div',{cls:'pick'});const draw=()=>box.replaceChildren(...list().filter(Boolean).map(x=>h('button',{'aria-pressed':String(S.me===x),style:S.me===x?'background:var(--acc);font-weight:900':null,onclick:()=>{S.me=x;save();draw();onpick&&onpick()}},(S.me===x?'✓ ':'')+x)));draw();return{box,draw}}
@@ -247,8 +247,8 @@ function render(){
   const code=h('input',{type:'text',maxlength:'6',autocomplete:'off',autocapitalize:'characters',placeholder:'例如 K7PQ2M','aria-label':'房號',value:S.room&&S.role==='player'?S.room:''});
   app.append(card(h('h2',{},'開一局'),h('p',{cls:'mut'},'不用登入。主持人開房後，把連結傳給大家，每個人用自己的手機打開就會自動同步。'),
    h('div',{cls:'row'},h('button',{onclick:()=>{S.role='host';S.phase='names';save();render()}},'我來開局（主持人）'))),
-   card(h('h2',{},'加入別人的局'),h('p',{cls:'mut'},'點主持人傳的連結就會自動加入。也可以輸入主持人手機上的 6 碼房號：'),code,
-   h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{const c=code.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!validRoom(c)){note('房號是 6 碼英文和數字，請再確認一次。');return}S.role='player';S.room=c;S.phase='pick';S.me='';got=false;save();render();joinHost()}},'加入'))));
+   card(h('h2',{},'加入遊戲'),h('p',{cls:'mut'},'大家都在同一個房間，不用輸入房號。主持人開房後按「加入」就可以。'),
+   h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.role='player';S.room=ROOM;S.phase='pick';S.me='';got=false;save();render();joinHost()}},'加入'))));
   return;
  }
  if(S.phase==='names'){
@@ -264,13 +264,13 @@ function render(){
     const x=validNames(S.names);if(!x){note('請確認：至少 3 位，每個名字都要填（最多 '+MAXLEN+' 個字），而且不能重複。');return}
     if(!x.includes(S.me)){note('請點一下你自己的名字。');return}S.off=S.off.map(clean).filter(k=>x.includes(k));if(S.off.includes(S.me)){note('主持人不能暫停自己。');return}if(x.length-S.off.length<MINN){note('至少要有 3 位沒有暫停的玩家。');return}
     const renamed=x.join('\n')!==S.names.join('\n');S.names=x;
-    if(!S.room)S.room=newRoom();
+    S.room=ROOM;
     if(!peer){S.r=1;S.q=1;S.scores={};S.done={}}
-    S.phase='play';S.show=false;S.reveal=false;save();render();startHost();broadcast();keepAwake()}},'開房')));
+    S.phase='play';S.go=0;S.show=false;S.reveal=false;save();render();startHost();broadcast();keepAwake()}},'開房')));
   app.append(c);return;
  }
  if(S.phase==='pick'){
-  const c=card(h('h2',{},'加入房間 '+S.room),status());
+  const c=card(h('h2',{},'加入遊戲'),status());
   if(!got)c.append(h('p',{cls:'mean'},'正在等主持人的名單…主持人的手機要開著這個頁面、螢幕不要關。'));
   else{c.append(h('p',{cls:'mut'},'點你自己的名字：'));const p=picker(()=>S.names);c.append(p.box,h('div',{cls:'row'},h('button',{onclick:()=>{if(!S.names.includes(S.me)){note('請點一下你自己的名字。');return}S.phase='play';S.show=false;save();render()}},'加入')))}
   c.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'離開這個房間')));
@@ -281,38 +281,38 @@ function render(){
  if(me<1){S.phase=S.role==='host'?'names':'pick';save();render();return}
  const host=S.role==='host';
  const D=deal(n,S.r,S.q),role=me===D.judge?'judge':me===D.honest?'honest':'bluff';
- const move=(dr,dq)=>{if(!host)return;S.r=Math.max(1,S.r+dr);S.q=Math.max(1,S.q+dq);S.show=false;S.reveal=false;save();render();scrollTo(0,0);broadcast()};
+ const move=(dr,dq)=>{if(!host)return;S.r=Math.max(1,S.r+dr);S.q=Math.max(1,S.q+dq);S.go=0;S.show=false;S.reveal=false;save();render();scrollTo(0,0);broadcast()};
  if(host){
   const link=linkFor(S.room);
-  app.append(card(h('h2',{},'房號 '+S.room),status(),h('p',{cls:'mut'},'把連結傳給大家，或請大家在首頁輸入房號。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
-   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會，房號 '+S.room,url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結')),(()=>{const lab=h('span',{},'看身分秒數：'+S.sec+' 秒');const ch=d=>{S.sec=Math.min(60,Math.max(5,S.sec+d));lab.textContent='看身分秒數：'+S.sec+' 秒';save();broadcast();if(!S.show)drawId()};return h('div',{cls:'row',style:'align-items:center'},h('button',{cls:'ghost','aria-label':'減少 5 秒',onclick:()=>ch(-5)},'－5'),lab,h('button',{cls:'ghost','aria-label':'增加 5 秒',onclick:()=>ch(5)},'＋5'))})()));
+  app.append(card(h('h2',{},'你是主持人'),status(),h('p',{cls:'mut'},'把連結傳給大家，或請大家打開同一個網址按「加入」，大家都在同一個房間。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
+   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結')),(()=>{const lab=h('span',{},'看身分秒數：'+S.sec+' 秒');const ch=d=>{S.sec=Math.min(60,Math.max(5,S.sec+d));lab.textContent='看身分秒數：'+S.sec+' 秒';save();broadcast();if(!S.show)drawId()};return h('div',{cls:'row',style:'align-items:center'},h('button',{cls:'ghost','aria-label':'減少 5 秒',onclick:()=>ch(-5)},'－5'),lab,h('button',{cls:'ghost','aria-label':'增加 5 秒',onclick:()=>ch(5)},'＋5'))})()));
  }
  const top=[h('span',{cls:'tag'},'第 '+S.r+' 輪・第 '+S.q+' 題・我是 '+S.me),
   h('h2',{},'猜題者：'+nm(D.judge)+(role==='judge'?'（就是你）':'')),h('p',{cls:'mut'},'這輪的詞：'),h('div',{cls:'word'},WORDS[D.w][0])];
  if(!host)top.push(status());
  if(S.q>PERM.length)top.push(h('p',{cls:'mut'},'題庫 '+PERM.length+' 題都出過了，開始重複。'));
- const idBox=h('div',{});const DECOY=['這段字和答案無關，只是讓你看起來在讀東西。眼睛跟著字慢慢移動，等倒數結束再放下手機，表情保持自然，不要急著抬頭。','趁現在想一想：這個詞聽起來像動物、像成語、像古代的東西，還是像某種理論？先決定一個方向，等一下開口才不會卡住。','瞎掰小技巧：講得具體一點，加一個小細節或例子，會比講得含糊更像真的。語氣要肯定，不要邊講邊笑。','假裝你正在讀一段很長的解釋，可以微微點頭，像是「原來如此」。倒數結束之前不要放下手機，也不要偷看別人。','老實人現在正在讀答案，你也要讀得一樣久。等一下可以先說「這個我剛好知道」，再慢慢把解釋講完。'];const drawId=()=>{clearInterval(peek);const left0=Math.ceil((S.until-Date.now())/1000);if(!S.show||left0<=0){if(S.show){S.show=false;save()}idBox.replaceChildren(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;S.until=Date.now()+S.sec*1000;save();drawId()}},'看我的身分（'+S.sec+' 秒）')),h('p',{cls:'mut'},'大家一起按、一起看到倒數結束，才看不出誰在讀答案。'));return}const cd=h('span',{cls:'tag'},'請看著手機 '+left0+' 秒');const txt=role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，等一下現場掰一個像真的解釋！';idBox.replaceChildren(cd,h('div',{cls:'mean'},txt),role==='honest'?null:h('p',{cls:'mut'},DECOY[(S.r*7+S.q*3+me)%DECOY.length]));peek=setInterval(()=>{const l=Math.ceil((S.until-Date.now())/1000);if(l<=0)drawId();else cd.textContent='請看著手機 '+l+' 秒'},250)};drawId();top.push(idBox);
+ const idBox=h('div',{});const DECOY=['這段字和答案無關，只是讓你看起來在讀東西。眼睛跟著字慢慢移動，等倒數結束再放下手機，表情保持自然，不要急著抬頭。','趁現在想一想：這個詞聽起來像動物、像成語、像古代的東西，還是像某種理論？先決定一個方向，等一下開口才不會卡住。','瞎掰小技巧：講得具體一點，加一個小細節或例子，會比講得含糊更像真的。語氣要肯定，不要邊講邊笑。','假裝你正在讀一段很長的解釋，可以微微點頭，像是「原來如此」。倒數結束之前不要放下手機，也不要偷看別人。','老實人現在正在讀答案，你也要讀得一樣久。等一下可以先說「這個我剛好知道」，再慢慢把解釋講完。'];const drawId=()=>{clearInterval(peek);const left0=Math.ceil((S.until-Date.now())/1000);if(!S.show||left0<=0){if(S.show){S.show=false;save()}idBox.replaceChildren(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;S.until=Date.now()+S.sec*1000;save();drawId()}},'看我的身分（'+S.sec+' 秒）')),host?h('div',{cls:'row'},h('button',{onclick:()=>{S.go=(S.go||0)+1;S.show=true;S.until=Date.now()+S.sec*1000;save();broadcast();drawId()}},'讓大家同時看身分（'+S.sec+' 秒）')):null,h('p',{cls:'mut'},host?'按「讓大家同時看身分」，所有人的手機會一起開始倒數，才看不出誰在讀答案。':'主持人會讓大家的手機同時顯示身分；需要的話也可以自己再看一次。'));return}const cd=h('span',{cls:'tag'},'請看著手機 '+left0+' 秒');const txt=role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，等一下現場掰一個像真的解釋！';idBox.replaceChildren(cd,h('div',{cls:'mean'},txt),role==='honest'?null:h('p',{cls:'mut'},DECOY[(S.r*7+S.q*3+me)%DECOY.length]));peek=setInterval(()=>{const l=Math.ceil((S.until-Date.now())/1000);if(l<=0)drawId();else cd.textContent='請看著手機 '+l+' 秒'},250)};drawId();top.push(idBox);
 
  if(host)top.push(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>move(0,1)},'有人知道這題，換一題')),h('p',{cls:'mut'},'大家的手機會跟著你換題。'));
  else top.push(h('p',{cls:'mut'},'換題和下一輪由主持人控制，你的手機會自動跟上。'));
  app.append(card(...top));
- let left=180;const t=h('div',{cls:'big'},fmt(left));let run=false;
- const tb=h('button',{cls:'ghost',onclick:()=>{run=!run;tb.textContent=run?'暫停':'繼續計時';clearInterval(timer);if(run)timer=setInterval(()=>{left--;t.textContent=left>0?fmt(left):'時間到！';if(left<=0)clearInterval(timer)},1000)}},'開始計時（3 分鐘）');
- app.append(card(h('h2',{},'計時（要用再用）'),t,h('div',{cls:'row'},tb)));
- const sc=card(h('h2',{},'猜完了'),h('p',{cls:'mut'},'猜題者說出答案後再按。'));
- if(!S.reveal)sc.append(h('div',{cls:'row'},h('button',{onclick:()=>{S.reveal=true;save();render()}},'公布答案')));
+
+
+
+ const sc=card(h('h2',{},'猜完了'),h('p',{cls:'mut'},host?'猜題者說出答案後再按，大家的手機會同時公布。':'猜題者說出答案後，由主持人公布。'));
+ if(!S.reveal){if(host)sc.append(h('div',{cls:'row'},h('button',{onclick:()=>{S.reveal=true;save();render();broadcast()}},'公布答案給大家')));else sc.append(h('p',{cls:'mean'},'等主持人公布答案。'))}
  else{
-  sc.append(h('div',{cls:'mean'},'老實人是 '+nm(D.honest)+'。「'+WORDS[D.w][0]+'」的意思：'+WORDS[D.w][1]));
+  sc.append(h('div',{cls:'mean'},'老實人是 '+nm(D.honest)+'。「'+WORDS[D.w][0]+'」的意思：'+WORDS[D.w][1]),h('p',{cls:'mut'},'猜題者：'+nm(D.judge)+'。瞎掰人：'+A.filter((x,i)=>i+1!==D.judge&&i+1!==D.honest).join('、')+'。'));
   const key=S.r+'-'+S.q;
   if(!S.done[key])sc.append(h('p',{cls:'mut'},'要記分的話（找一個人記就好），點猜題者選了誰：'),h('div',{cls:'pick'},
-   Array.from({length:n},(_,i)=>i+1).filter(s=>s!==D.judge).map(s=>h('button',{onclick:()=>{const add=(k,v)=>S.scores[k]=(S.scores[k]||0)+v;if(s===D.honest){add(nm(D.judge),1);add(nm(s),1)}else add(nm(s),2);S.done[key]=1;save();render()}},nm(s)))));
-  else sc.append(h('p',{cls:'mut'},'這輪已記分。'));
+   Array.from({length:n},(_,i)=>i+1).filter(s=>s!==D.judge).map(s=>h('button',{onclick:()=>{const log=[];const add=(k,v)=>{S.scores[k]=(S.scores[k]||0)+v;log.push([k,v])};if(s===D.honest){add(nm(D.judge),1);add(nm(s),1)}else add(nm(s),2);S.done[key]=log;save();render()}},nm(s)))));
+  else sc.append(h('p',{cls:'mut'},'這輪已記分'+(Array.isArray(S.done[key])?'：'+S.done[key].map(x=>x[0]+' +'+x[1]).join('、'):'')+'。'),Array.isArray(S.done[key])?h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{for(const x of S.done[key])S.scores[x[0]]=(S.scores[x[0]]||0)-x[1];delete S.done[key];save();render()}},'按錯了，重新記這輪')):null);
  }
- if(Object.keys(S.scores).length)sc.append(h('h2',{},'分數（這支手機記的）'),h('div',{cls:'score'},S.names.map(x=>h('div',{},h('span',{},x),h('b',{},Object.hasOwn(S.scores,x)?S.scores[x]:0)))));
+ sc.append(h('h2',{},'分數（這支手機記的）'),h('div',{cls:'score'},S.names.map(x=>{const b=h('b',{},Object.hasOwn(S.scores,x)?S.scores[x]:0);const adj=d=>{S.scores[x]=(Object.hasOwn(S.scores,x)?S.scores[x]:0)+d;b.textContent=S.scores[x];save()};return h('div',{style:'align-items:center;gap:8px'},h('span',{style:'flex:1'},x),h('button',{cls:'ghost','aria-label':x+' 減 1 分',style:'min-height:40px;padding:0 14px',onclick:()=>adj(-1)},'－'),b,h('button',{cls:'ghost','aria-label':x+' 加 1 分',style:'min-height:40px;padding:0 14px',onclick:()=>adj(1)},'＋'))})),h('p',{cls:'mut'},'分數按錯了，可以用 － 和 ＋ 直接改。'));
  app.append(sc);
  const bottom=card();
  if(host)bottom.append(h('div',{cls:'row'},h('button',{onclick:()=>move(1,1)},'下一輪')),
-  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{S.r=1;S.q=1;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast()}},'重新開始')));
+  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{S.r=1;S.q=1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast()}},'重新開始')));
  else bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render()}},'換人')));
  bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},host?'關房、回首頁':'離開這個房間')));
  app.append(bottom);
@@ -325,9 +325,9 @@ function leave(){if(!confirm(S.role==='host'?'確定要關房嗎？大家的手�
  try{const src=JSON.parse(localStorage.getItem(KEY)||'null');if(src&&typeof src==='object'){const f=fresh();for(const k in f)if(k in src)f[k]=src[k];
   f.role=f.role==='host'||f.role==='player'?f.role:'';f.room=validRoom(f.room)?f.room:'';f.r=Math.max(1,parseInt(f.r)||1);f.q=Math.max(1,parseInt(f.q)||1);
   if(!Array.isArray(f.names))f.names=fresh().names;f.names=f.names.slice(0,MAXN).map(x=>String(x??'').slice(0,MAXLEN));while(f.names.length<MINN)f.names.push('');
-  f.me=clean(f.me);f.off=(Array.isArray(f.off)?f.off.map(clean):[]).filter(x=>f.names.map(clean).includes(x));f.sec=Math.min(60,Math.max(5,parseInt(f.sec)||15));f.until=Number(f.until)||0;if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
+  f.me=clean(f.me);f.off=(Array.isArray(f.off)?f.off.map(clean):[]).filter(x=>f.names.map(clean).includes(x));f.sec=Math.min(60,Math.max(5,parseInt(f.sec)||15));f.until=Number(f.until)||0;f.go=Math.max(0,parseInt(f.go)||0);if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
   if(!['mode','names','pick','play'].includes(f.phase))f.phase='mode';S=f}}catch(e){}
- const qs=new URLSearchParams(location.search).get('room');const c=qs?qs.toUpperCase():'';
+ if(S.room)S.room=ROOM;const qs=new URLSearchParams(location.search).get('room');const c=qs?ROOM:'';
  if(validRoom(c)&&!(S.role==='host'&&S.room===c)){if(S.role!=='player'||S.room!==c){S.role='player';S.room=c;S.me='';S.phase='pick'}}
  if(!S.room&&S.phase!=='names')S.phase='mode';
  if(S.role==='player'&&S.phase==='play')S.phase='pick';// 重新連上時先等名單
