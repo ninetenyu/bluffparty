@@ -312,7 +312,7 @@ function render(){
  if(host)tc.append(sc);else app.append(sc);
  const bottom=card();
  if(host)app.append(setCard);if(host)bottom.append(
-  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{if(S.rand)S.rand=1+Math.floor(Math.random()*2000000000);S.r=1;S.q=1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast()}},'重新開始')));
+  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{if(!confirm('確定要重新開始嗎？所有人的分數會歸零。'))return;if(S.rand)S.rand=1+Math.floor(Math.random()*2000000000);S.r=1;S.q=S.q+1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast();note('已重新開始：分數歸零，回到第 1 輪，題目接著出新的。')}},'重新開始')));
  else bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render();tellMe()}},'換人')));
  if(host)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'我不當主持人了')));else if(S.ok)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(confirm('確定要接手當主持人嗎？原本的主持人還在線上的話會接手失敗。'))toHost()}},'我來當主持人')));
  app.append(bottom);
