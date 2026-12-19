@@ -219,15 +219,15 @@ function joinHost(){if(!iceReady){iceWait.then(joinHost);return}
  if(hostConn&&hostConn.open)return;
  try{hostConn?.close()}catch(e){}
  setNet('wait');
- const c=peer.connect(PFX+S.room,{reliable:true});hostConn=c;
- c.on('open',()=>{setNet('on');try{c.send({t:'hello'})}catch(e){}});
+ tried=Date.now();const c=peer.connect(PFX+S.room,{reliable:true});hostConn=c;
+ c.on('open',()=>{seen=Date.now();setNet('on');try{c.send({t:'hello'})}catch(e){}});
  c.on('data',onState);
  c.on('close',()=>{if(hostConn===c){hostConn=null;setNet('off');later()}});
  c.on('error',()=>{if(hostConn===c){hostConn=null;setNet('off');later()}});
 }
-function later(){clearTimeout(retry);retry=setTimeout(joinHost,3000)}
+let seen=0,tried=0,fails=0,tick=Date.now();function rejoin(){const c=hostConn;hostConn=null;try{if(c)c.close()}catch(e){}fails++;if(fails%3===0){try{if(peer)peer.destroy()}catch(e){}peer=null}setNet('off');joinHost()}setInterval(()=>{const now=Date.now(),slept=now-tick>6000;tick=now;if(S.role==='host'&&peer&&peer.open)broadcast();if(document.visibilityState!=='visible')return;if(S.phase==='play'&&(!wake||wake.released))keepAwake();if(S.role!=='player')return;if(slept){seen=now-14000;tried=now-6000;try{if(hostConn&&hostConn.open)hostConn.send({t:'hello'})}catch(e){}return}if(hostConn&&hostConn.open){if(now-seen>20000)rejoin()}else if(now-tried>(hostConn?12000:8000)){if(hostConn)rejoin();else{tried=now;joinHost()}}},3000);function later(){clearTimeout(retry);retry=setTimeout(joinHost,3000)}
 let got=false;
-function onState(d){
+function onState(d){seen=Date.now();fails=0;
  if(d&&d.t==='grant'){S.ok=d.ok===true;save();render();note(S.ok?'管理員已經同意你當主持人。':'管理員取消了你的主持人資格。');tellMe();return}if(!d||d.t!=='state')return;
  const names=validNames(d.names),r=parseInt(d.r,10),q=parseInt(d.q,10);
  if(!names||!(r>=1&&r<100000)||!(q>=1&&q<100000))return;// 收到的東西先檢查，不合格就丟掉
