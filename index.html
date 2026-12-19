@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>瞎說大會</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#b3122e,#4a0614);--card:light-dark(#fff,#1d0a0e);--ink:light-dark(#1a1214,#f6eeee);--on:#fff;--acc:#ffd23f;--mut:light-dark(#6b5a5d,#b9a6aa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--on);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;font-weight:700;min-height:48px;border:0;border-radius:14px;padding:10px 18px;cursor:pointer;background:var(--acc);color:#1a1214;font-size:17px}
+button.ghost{background:transparent;color:inherit;border:2px solid currentColor}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4}
+input{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:2px solid #d8c9cc;padding:8px 12px;width:100%;background:#fff;color:#1a1214}
+</style>
+<style>
+header{padding:20px 18px 8px;max-width:560px;margin:auto;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:900}
+header small{opacity:.8}
+main{max-width:560px;margin:auto;padding:8px 16px 40px}
+.card{background:var(--card);color:var(--ink);border-radius:22px;padding:22px 20px;box-shadow:0 10px 30px #0004;margin-top:12px}
+.card h2{font-size:24px;margin:0 0 8px;line-height:1.2}
+.word{font-size:40px;font-weight:900;line-height:1.1;margin:6px 0 4px;word-break:keep-all;overflow-wrap:anywhere}
+.mean{font-size:19px;background:#fff6cc;color:#1a1214;border-radius:14px;padding:14px;margin:12px 0}
+.mut{color:var(--mut);font-size:15px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row>button{flex:1 1 140px}
+.list{display:grid;gap:8px;margin:12px 0}
+.p{display:flex;gap:8px;align-items:center}
+.p input{flex:1}
+.p button{flex:none;min-width:48px;padding:0 12px}
+.pick{display:grid;gap:10px;margin-top:12px}
+.pick button{background:#f3e9ea;color:#1a1214;text-align:start}
+.score{display:grid;gap:6px;margin-top:10px}
+.score div{display:flex;justify-content:space-between;padding:8px 12px;border-radius:10px;background:light-dark(#f6eff0,#2a1418)}
+.score b{font-size:20px}
+.big{font-size:56px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+.tag{display:inline-block;background:var(--acc);color:#1a1214;border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
+.rules{color:var(--on);opacity:.9;font-size:15px;margin-top:18px}
+.rules summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.net{font-size:14px;font-weight:700;color:var(--mut);margin:6px 0 0}
+</style>
+</head>
+<body>
+<header><h1>瞎說大會</h1><small>每人用自己的手機・不用登入</small></header>
+<main id="app"></main>
+<main><details class="rules"><summary>怎麼玩？</summary>
+<p>主持人按「我來開局」，照座位順時針的順序輸入大家的名字後開房，再把連結傳給大家。其他人點連結、點自己的名字就加入了，換題和下一輪都會自動同步。</p>
+<p>手機之間只會傳名單和「第幾輪、第幾題」，每支手機自己算出題目和身分，答案不會在網路上傳。</p>
+<p>每輪由一個人當「猜題者」，照名單順序輪流。其他人裡只有一位「老實人」看得到這個詞的真正意思，其他人都是「瞎掰人」，要現場掰一個解釋。</p>
+<p>每個人輪流講自己的解釋，猜題者可以追問，最後選出他覺得是老實人的那位。</p>
+<p>如果有人本來就知道這個詞，主持人按「換一題」。同一局不會重複出題。主持人的手機螢幕要保持亮著，關掉或切走太久，大家會暫時斷線，回來後會自動重連。</p>
+<p>計分（找一個人記就好）：猜對，猜題者和老實人各得 1 分；猜錯，被選中的瞎掰人得 2 分。</p>
+</details></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu" crossorigin="anonymous"></script>
+<script>
+{
+const WORDS=[
+["鯨落","鯨魚死後屍體沉到深海，成為各種深海生物長達數十年的食物來源，形成一個小型生態系。"],
+["侘寂","日本的美學觀念，欣賞不完美、樸素、殘缺與隨時間老去的美感。"],
+["積讀","日文詞，指買了書卻一直沒讀，書越堆越多的狀態。"],
+["悲傷培根","德文 Kummerspeck 的字面翻譯，指因為心情不好暴飲暴食而長出來的肉。"],
+["龍飼料","德文 Drachenfutter 的字面翻譯，指犯錯後買給另一半賠罪的禮物。"],
+["耳蟲","德文 Ohrwurm 的字面翻譯，指腦中一直重複播放、停不下來的旋律。"],
+["樓梯笑話","德文 Treppenwitz 的字面翻譯，指吵完架或聊完天之後才想到的漂亮回嘴。"],
+["關門恐慌","德文 Torschlusspanik 的字面翻譯，指擔心時間不多、機會快要沒了的焦慮。"],
+["耳光臉","德文 Backpfeifengesicht 的字面翻譯，形容一張讓人很想打一巴掌、很欠揍的臉。"],
+["遠方痛","德文 Fernweh 的字面翻譯，指想去遠方、想去還沒去過的地方的渴望，和「想家」相反。"],
+["嘴巴寂寞","日文「口寂しい」的字面翻譯，指肚子不餓卻想吃點東西。"],
+["迫移","西洋棋術語，指輪到自己走，但不管走哪一步都會讓局面變差。"],
+["潮土油","久旱之後下雨時，泥土散發出來的那股特殊氣味。"],
+["光幻視","閉上眼睛揉眼睛時，眼前看到的光點或色塊。"],
+["空想性錯視","在雲朵、插座、車頭等東西上「看到」人臉的現象。"],
+["舌尖現象","一時想不起某個字或詞，話卡在嘴邊說不出來的狀態。"],
+["拋窗","把人從窗戶丟出去的行為。歷史上著名的「布拉格拋窗事件」就是這個意思。"],
+["雙紐線","形狀像無限大符號「∞」的 8 字形曲線。"],
+["袖窿","衣服上縫袖子的那個開口。"],
+["印堂","兩道眉毛之間的部位，也就是眉心。"],
+["史翠珊效應","想要壓下或刪除某個資訊，結果反而讓它被更多人知道的現象。"],
+["帕金森定律","工作會自動膨脹，直到把所有可用的時間都填滿。"],
+["齟齬","原指上下牙齒對不齊，比喻意見不合、彼此有摩擦。"],
+["囹圄","監獄、牢房。"],
+["耄耋","指年紀很大的老人，大約八、九十歲。"],
+["饕餮","傳說中非常貪吃的凶獸，常刻在商周青銅器上，也用來形容貪吃的人。"],
+["蜉蝣","一種昆蟲，成蟲壽命很短，有的只活一天左右，常用來比喻生命短暫。"],
+["觥籌交錯","酒杯和行酒令用的籌碼交錯擺放，形容宴會喝酒熱鬧的場面。"],
+["踽踽獨行","一個人孤孤單單地走路。"],
+["斲輪老手","形容經驗豐富、技藝純熟的老手，典故出自《莊子》裡做車輪的輪扁。"],
+["罄竹難書","原指事情多到用盡竹子也寫不完，後來專指罪狀多到寫不完。"],
+["首鼠兩端","猶豫不決、瞻前顧後，拿不定主意。"],
+["呶呶不休","囉囉唆唆地說個不停。"],
+["曳尾塗中","典出《莊子》：寧可像烏龜拖著尾巴在泥裡自由生活，也不願去做官受拘束。"],
+["蠅營狗苟","像蒼蠅一樣到處鑽營、像狗一樣苟且求利，形容為了名利不擇手段。"],
+["魑魅魍魎","泛指各種害人的鬼怪，也比喻各式各樣的壞人。"],
+["睚眥","傳說中龍生九子之一，性情凶狠好殺；這兩個字也指發怒瞪眼，「睚眥必報」就是連一點小怨恨都要報復。"],
+["狴犴","傳說中龍生九子之一，外形像老虎，常刻在古代監獄的門上。"],
+["贔屭","傳說中龍生九子之一，外形像烏龜、喜歡背重物，常見於石碑的底座。"],
+["椒圖","傳說中龍生九子之一，外形像螺蚌、喜歡緊閉，常刻在大門的門環上。"],
+["貔貅","傳說中的瑞獸，相傳只進不出，常被當成招財的吉祥物。"],
+["獬豸","傳說中能分辨是非、會用角去頂壞人的神獸，是古代執法官員的象徵。"],
+["檮杌","上古傳說中的「四凶」之一，一種凶惡的怪獸。"],
+["窮奇","上古傳說中的「四凶」之一，外形像長了翅膀的老虎，據說會懲罰好人、幫助壞人。"],
+["鯤","《莊子》裡傳說的大魚，住在北方的海裡，後來變成大鳥「鵬」。"],
+["囧","原本的意思是窗戶透光、明亮，後來因為字形像一張苦臉，被網路借來表示尷尬、無奈。"],
+["槑","「梅」的古字，因為看起來像兩個「呆」，網路上被用來形容人很呆。"],
+["嫑","北方口語「不要」兩個字的合音字。"],
+["甭","北方口語「不用」兩個字的合音字，例如「甭客氣」。"],
+["孖","粵語裡是「成對、雙胞」的意思，例如「孖寶」。"],
+["兲","「天」的異體字。"],
+["尛","「麼」的異體字，網路上常用來代替「什麼」的「麼」。"],
+["酹","把酒灑在地上祭奠。"],
+["爨","燒火煮飯。"],
+["齉","鼻子不通氣，說話帶著很重的鼻音。"],
+["黌","古代的學校。"],
+["彳亍","走走停停、慢慢走的樣子。"],
+["圐圙","從蒙古語音譯來的字，指用圍欄圍起來的草場，常見於內蒙古的地名。"],
+["旮旯","北方口語，指角落。"],
+["嘚瑟","東北方言，形容得意洋洋、愛炫耀。"],
+["囡囡","吳語，對小女孩或女兒的暱稱。"],
+["打牙祭","偶爾吃一頓好的，改善一下伙食。"],
+["回南天","華南地區春天時，暖濕空氣碰到冰冷的牆面和地板而凝結，室內到處濕答答的天氣。"],
+["倒春寒","春天回暖之後，又突然變冷的天氣。"],
+["秋老虎","立秋之後又出現的炎熱天氣。"],
+["日暈","太陽周圍出現的彩色光環，是陽光經過高空冰晶折射形成的。"],
+["布羅肯幽靈","背對太陽站在山上時，自己的影子投在雲霧上，周圍還帶著一圈彩色光環的現象。"],
+["鬼打牆","在熟悉的地方一直繞圈，怎麼走都走不出去的情況。"],
+["犰狳","一種身上有骨質甲片的哺乳動物，其中三帶犰狳遇到危險時能把身體捲成一顆球。"],
+["鼯鼠","松鼠科動物，前後腳之間有皮膜，能在樹與樹之間滑翔，也就是俗稱的飛鼠。"],
+["蜜袋鼯","一種原產於澳洲、新幾內亞一帶的小型有袋動物，前後腳之間有皮膜，能夠滑翔。"],
+["水熊蟲","不到 1 公釐的小動物，能在極冷、極乾甚至太空等極端環境下存活。"],
+["蚓螈","沒有腳的兩棲動物，外型很像大蚯蚓，多半住在土裡。"],
+["招潮蟹","一種螃蟹，雄蟹有一隻特別大的螯，會揮動它來求偶或宣示地盤。"],
+["螻蛄","住在土裡的昆蟲，前腳像鏟子很會挖土，俗稱「土狗」。"],
+["蠼螋","尾巴末端有一對夾子的昆蟲，俗稱「剪刀蟲」。"],
+["儒艮","以海草為食的海洋哺乳動物，被認為是美人魚傳說的原型之一。"],
+["獴","一種小型食肉哺乳動物，以敢和毒蛇搏鬥聞名。"],
+["鸊鷉","很會潛水的水鳥，腳長在身體很後面，在陸地上走路很笨拙。"],
+["蚍蜉","大螞蟻。成語「蚍蜉撼樹」就是螞蟻想搖動大樹，比喻不自量力。"],
+["鷦鷯","一種很小的鳥。「鷦鷯巢林，不過一枝」比喻所求不多、容易滿足。"],
+["莫比烏斯帶","把紙條扭轉半圈再黏起來形成的環，只有一個面和一條邊。"],
+["克萊因瓶","數學上的一種封閉曲面，沒有內外之分，瓶子的內側和外側是相通的。"],
+["奧卡姆剃刀","思考原則：能用簡單的解釋說明，就不要加上不必要的假設。"],
+["漢隆剃刀","思考原則：能用愚蠢或疏忽解釋的事，就不要先認定是惡意。"],
+["古德哈特定律","當一個指標變成要達成的目標，它就不再是好的指標，因為大家會只顧著衝數字。"],
+["彼得原理","在組織裡，人往往會一路被升遷，直到升到自己無法勝任的職位為止。"],
+["墨菲定律","凡是可能出錯的事，就一定會出錯。"],
+["曼德拉效應","很多人對同一件事有一樣的錯誤記憶，例如記錯某個品牌標誌的樣子。"],
+["巴德爾-邁因霍夫現象","剛注意到某個東西之後，突然覺得它到處都看得到。"],
+["宜家效應","人會高估自己親手組裝或參與做出來的東西的價值。"],
+["蔡格尼克效應","沒做完的事情，會比已經做完的事情更容易被記住。"],
+["雞尾酒會效應","在很吵的環境裡，還是能一下子聽到有人叫自己的名字。"],
+["鄧寧-克魯格效應","能力不足的人，往往會高估自己的能力。"],
+["富蘭克林效應","曾經幫過你一次忙的人，會比被你幫過的人更願意再幫你。"],
+["狄德羅效應","買了一件新東西之後，覺得其他舊東西都配不上它，於是一直添購新的。"],
+["吊橋效應","在緊張刺激的情境裡，人容易把心跳加速誤以為是心動。"],
+["刺蝟困境","人和人想靠近取暖，靠太近又會刺傷彼此，比喻人際距離的兩難。"],
+["破窗效應","環境裡的小問題放著不管，會引來更多人跟著破壞。"],
+["布里丹之驢","一頭驢站在兩堆一模一樣的草中間，因為選不出要吃哪一堆而餓死，比喻猶豫不決。"],
+["忒修斯之船","一艘船的零件被一個個換掉，全部換完之後還算不算原來那艘船的思想實驗。"],
+["費米悖論","宇宙這麼大、照理說應該有很多外星文明，為什麼我們一個都沒看到？"],
+["語義飽和","一個字盯太久或念太多次之後，突然覺得它很陌生、好像不認識了。"],
+["恐怖谷","機器人或人偶做得很像人、卻又不完全像的時候，反而會讓人覺得毛毛的。"]
+];
+
+const app=document.getElementById('app');
+const MAXN=9,MINN=3,MAXLEN=12,PFX='xiashuo-dahui-';
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const KEY='xiashuo-live-v1';
+const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,scores:{},done:{}});
+let S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function h(t,p={},...c){const e=document.createElement(t);for(const k in p){if(p[k]==null)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),p[k]);else if(k==='cls')e.className=p[k];else e.setAttribute(k,p[k])}for(const x of c.flat())if(x!=null)e.append(x.nodeType?x:document.createTextNode(String(x)));return e}
+const card=(...c)=>h('div',{cls:'card'},...c);
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PERM=(()=>{const R=rng(38183420),idx=WORDS.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx})();
+function deal(n,r,q){const judge=(r-1)%n+1,others=[];for(let s=1;s<=n;s++)if(s!==judge)others.push(s);const R=rng(r*7919+q*104729+n*31);R();return{w:PERM[(q-1)%PERM.length],judge,honest:others[Math.floor(R()*others.length)]}}
+const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,MAXLEN);
+function validNames(a){if(!Array.isArray(a))return null;const x=a.map(clean);if(x.length<MINN||x.length>MAXN||x.some(s=>!s)||new Set(x).size!==x.length)return null;return x}
+const validRoom=c=>typeof c==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(c);
+function newRoom(){const a=new Uint32Array(6);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join('')}
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const nm=i=>S.names[i-1]||'';
+function note(m){const c=app.querySelector('.card:last-child')||app;c.append(h('p',{cls:'mean'},m))}
+let timer=null;
+// ---------- 連線 ----------
+let peer=null,conns=new Set(),hostConn=null,net='off',retry=null,wake=null;
+const linkFor=c=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',c);return u.toString()};
+function setNet(s){if(net===s)return;net=s;const el=document.getElementById('net');if(el)el.textContent=netText()}
+const netText=()=>S.role==='host'?(net==='on'?'● 已開房，'+conns.size+' 支手機連上':net==='wait'?'○ 開房中…':'○ 沒有連線，正在重試…'):(net==='on'?'● 已連上主持人':net==='wait'?'○ 連線中…':'○ 連不上主持人，正在重試…');
+function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q}}
+function broadcast(){const m=stateMsg();for(const c of conns)if(c.open)try{c.send(m)}catch(e){}}
+function keepAwake(){try{navigator.wakeLock?.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(S.role==='host'&&S.phase==='play')keepAwake();if(peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}if(S.role==='player'&&(!hostConn||!hostConn.open))joinHost()}});
+function startHost(){
+ if(peer)return;setNet('wait');
+ peer=new Peer(PFX+S.room,{debug:0});
+ peer.on('open',()=>{setNet('on');render()});
+ peer.on('connection',c=>{
+  if(conns.size>=20){c.on('open',()=>c.close());return}
+  c.on('open',()=>{conns.add(c);try{c.send(stateMsg())}catch(e){}setNet('');setNet('on');refreshNet()});
+  c.on('data',d=>{if(d&&d.t==='hello')try{c.send(stateMsg())}catch(e){}});// 玩家只能要名單，不能改遊戲
+  const gone=()=>{conns.delete(c);refreshNet()};c.on('close',gone);c.on('error',gone);
+ });
+ peer.on('disconnected',()=>{setNet('off');setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(e){}},2000)});
+ peer.on('error',e=>{
+  if(e.type==='unavailable-id'){peer.destroy();peer=null;setNet('off');note('這個房號正在被使用（可能是你另一個分頁還開著）。關掉其他分頁後重新整理，或按「關房、回首頁」再重新開房。');return}
+  if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed'){setNet('off');clearTimeout(retry);retry=setTimeout(()=>{if(peer&&!peer.destroyed&&peer.disconnected)try{peer.reconnect()}catch(x){}},3000)}
+ });
+}
+function refreshNet(){const el=document.getElementById('net');if(el)el.textContent=netText()}
+function joinHost(){
+ clearTimeout(retry);
+ if(!peer){peer=new Peer({debug:0});peer.on('open',()=>joinHost());peer.on('error',e=>{if(e.type==='peer-unavailable'){setNet('off');later()}else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setNet('off');later()}});peer.on('disconnected',()=>{setNet('off');setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(x){}},2000)});setNet('wait');return}
+ if(!peer.open){if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}later();return}
+ if(hostConn&&hostConn.open)return;
+ try{hostConn?.close()}catch(e){}
+ setNet('wait');
+ const c=peer.connect(PFX+S.room,{reliable:true});hostConn=c;
+ c.on('open',()=>{setNet('on');try{c.send({t:'hello'})}catch(e){}});
+ c.on('data',onState);
+ c.on('close',()=>{if(hostConn===c){hostConn=null;setNet('off');later()}});
+ c.on('error',()=>{if(hostConn===c){hostConn=null;setNet('off');later()}});
+}
+function later(){clearTimeout(retry);retry=setTimeout(joinHost,3000)}
+let got=false;
+function onState(d){
+ if(!d||d.t!=='state')return;
+ const names=validNames(d.names),r=parseInt(d.r,10),q=parseInt(d.q,10);
+ if(!names||!(r>=1&&r<100000)||!(q>=1&&q<100000))return;// 收到的東西先檢查，不合格就丟掉
+ const nmChanged=names.join('\n')!==S.names.join('\n'),changed=nmChanged||r!==S.r||q!==S.q;
+ const first=!got;got=true;
+ if(changed){if(nmChanged||(r===1&&q===1&&(S.r!==1||S.q!==1))){S.scores={};S.done={}}S.names=names;S.r=r;S.q=q;S.show=false;S.reveal=false;
+  if(S.phase==='play'&&!names.includes(S.me))S.phase='pick';save()}
+ if(first&&S.phase==='pick'&&S.me&&names.includes(S.me)){S.phase='play';save()}
+ if(changed||first)render();
+}
+// ---------- 畫面 ----------
+function picker(list,onpick){const box=h('div',{cls:'pick'});const draw=()=>box.replaceChildren(...list().filter(Boolean).map(x=>h('button',{'aria-pressed':String(S.me===x),style:S.me===x?'background:var(--acc);font-weight:900':null,onclick:()=>{S.me=x;save();draw();onpick&&onpick()}},(S.me===x?'✓ ':'')+x)));draw();return{box,draw}}
+const status=()=>h('p',{cls:'net',id:'net'},netText());
+function render(){
+ app.replaceChildren();clearInterval(timer);
+ if(S.phase==='mode'){
+  const code=h('input',{type:'text',maxlength:'6',autocomplete:'off',autocapitalize:'characters',placeholder:'例如 K7PQ2M','aria-label':'房號',value:S.room&&S.role==='player'?S.room:''});
+  app.append(card(h('h2',{},'開一局'),h('p',{cls:'mut'},'不用登入。主持人開房後，把連結傳給大家，每個人用自己的手機打開就會自動同步。'),
+   h('div',{cls:'row'},h('button',{onclick:()=>{S.role='host';S.phase='names';save();render()}},'我來開局（主持人）'))),
+   card(h('h2',{},'加入別人的局'),h('p',{cls:'mut'},'點主持人傳的連結就會自動加入。也可以輸入主持人手機上的 6 碼房號：'),code,
+   h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{const c=code.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!validRoom(c)){note('房號是 6 碼英文和數字，請再確認一次。');return}S.role='player';S.room=c;S.phase='pick';S.me='';got=false;save();render();joinHost()}},'加入'))));
+  return;
+ }
+ if(S.phase==='names'){
+  const c=card(h('h2',{},'輸入玩家名字'),h('p',{cls:'mut'},'照座位順時針的順序輸入，這個順序就是輪流當猜題者的順序。建議用暱稱就好。'));
+  const p=picker(()=>S.names.map(clean));const list=h('div',{cls:'list'});
+  const drawList=()=>list.replaceChildren(...S.names.map((v,i)=>h('div',{cls:'p'},
+   h('input',{type:'text',maxlength:String(MAXLEN),autocomplete:'off',placeholder:'第 '+(i+1)+' 位的名字','aria-label':'第 '+(i+1)+' 位玩家的名字',value:v,oninput:e=>{const old=clean(S.names[i]);S.names[i]=e.target.value;if(S.me&&S.me===old)S.me=clean(e.target.value);save();p.draw()}}),
+   S.names.length>MINN?h('button',{cls:'ghost','aria-label':'刪掉第 '+(i+1)+' 位',onclick:()=>{if(clean(S.names[i])===S.me)S.me='';S.names.splice(i,1);save();drawList();p.draw()}},'✕'):null)));
+  drawList();
+  c.append(list,h('div',{cls:'row'},h('button',{cls:'ghost',onclick:e=>{if(S.names.length>=MAXN){note('最多 9 位。');return}S.names.push('');save();drawList();p.draw();list.lastChild?.querySelector('input')?.focus()}},'＋ 加一位')),
+   h('p',{cls:'mut'},'我是誰？點自己的名字：'),p.box,
+   h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase=S.room&&peer?'play':'mode';save();render()}},'← 返回'),h('button',{onclick:()=>{
+    const x=validNames(S.names);if(!x){note('請確認：3～9 位，每個名字都要填（最多 '+MAXLEN+' 個字），而且不能重複。');return}
+    if(!x.includes(S.me)){note('請點一下你自己的名字。');return}
+    const renamed=x.join('\n')!==S.names.join('\n');S.names=x;
+    if(!S.room)S.room=newRoom();
+    if(!peer){S.r=1;S.q=1;S.scores={};S.done={}}
+    S.phase='play';S.show=false;S.reveal=false;save();render();startHost();broadcast();keepAwake()}},'開房')));
+  app.append(c);return;
+ }
+ if(S.phase==='pick'){
+  const c=card(h('h2',{},'加入房間 '+S.room),status());
+  if(!got)c.append(h('p',{cls:'mean'},'正在等主持人的名單…主持人的手機要開著這個頁面、螢幕不要關。'));
+  else{c.append(h('p',{cls:'mut'},'點你自己的名字：'));const p=picker(()=>S.names);c.append(p.box,h('div',{cls:'row'},h('button',{onclick:()=>{if(!S.names.includes(S.me)){note('請點一下你自己的名字。');return}S.phase='play';S.show=false;save();render()}},'加入')))}
+  c.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'離開這個房間')));
+  app.append(c);return;
+ }
+ // play
+ const n=S.names.length,me=S.names.indexOf(S.me)+1;
+ if(me<1){S.phase=S.role==='host'?'names':'pick';save();render();return}
+ const host=S.role==='host';
+ const D=deal(n,S.r,S.q),role=me===D.judge?'judge':me===D.honest?'honest':'bluff';
+ const move=(dr,dq)=>{if(!host)return;S.r=Math.max(1,S.r+dr);S.q=Math.max(1,S.q+dq);S.show=false;S.reveal=false;save();render();scrollTo(0,0);broadcast()};
+ if(host){
+  const link=linkFor(S.room);
+  app.append(card(h('h2',{},'房號 '+S.room),status(),h('p',{cls:'mut'},'把連結傳給大家，或請大家在首頁輸入房號。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
+   h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會，房號 '+S.room,url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結'))));
+ }
+ const top=[h('span',{cls:'tag'},'第 '+S.r+' 輪・第 '+S.q+' 題・我是 '+S.me),
+  h('h2',{},'猜題者：'+nm(D.judge)+(role==='judge'?'（就是你）':'')),h('p',{cls:'mut'},'這輪的詞：'),h('div',{cls:'word'},WORDS[D.w][0])];
+ if(!host)top.push(status());
+ if(S.q>PERM.length)top.push(h('p',{cls:'mut'},'題庫 '+PERM.length+' 題都出過了，開始重複。'));
+ if(!S.show)top.push(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;save();render()}},'看我的身分')));
+ else top.push(h('div',{cls:'mean'},role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，現場掰一個像真的解釋！'),h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.show=false;save();render()}},'蓋起來')));
+ if(host)top.push(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>move(0,1)},'有人知道這題，換一題')),h('p',{cls:'mut'},'大家的手機會跟著你換題。'));
+ else top.push(h('p',{cls:'mut'},'換題和下一輪由主持人控制，你的手機會自動跟上。'));
+ app.append(card(...top));
+ let left=180;const t=h('div',{cls:'big'},fmt(left));let run=false;
+ const tb=h('button',{cls:'ghost',onclick:()=>{run=!run;tb.textContent=run?'暫停':'繼續計時';clearInterval(timer);if(run)timer=setInterval(()=>{left--;t.textContent=left>0?fmt(left):'時間到！';if(left<=0)clearInterval(timer)},1000)}},'開始計時（3 分鐘）');
+ app.append(card(h('h2',{},'計時（要用再用）'),t,h('div',{cls:'row'},tb)));
+ const sc=card(h('h2',{},'猜完了'),h('p',{cls:'mut'},'猜題者說出答案後再按。'));
+ if(!S.reveal)sc.append(h('div',{cls:'row'},h('button',{onclick:()=>{S.reveal=true;save();render()}},'公布答案')));
+ else{
+  sc.append(h('div',{cls:'mean'},'老實人是 '+nm(D.honest)+'。「'+WORDS[D.w][0]+'」的意思：'+WORDS[D.w][1]));
+  const key=S.r+'-'+S.q;
+  if(!S.done[key])sc.append(h('p',{cls:'mut'},'要記分的話（找一個人記就好），點猜題者選了誰：'),h('div',{cls:'pick'},
+   Array.from({length:n},(_,i)=>i+1).filter(s=>s!==D.judge).map(s=>h('button',{onclick:()=>{const add=(k,v)=>S.scores[k]=(S.scores[k]||0)+v;if(s===D.honest){add(nm(D.judge),1);add(nm(s),1)}else add(nm(s),2);S.done[key]=1;save();render()}},nm(s)))));
+  else sc.append(h('p',{cls:'mut'},'這輪已記分。'));
+ }
+ if(Object.keys(S.scores).length)sc.append(h('h2',{},'分數（這支手機記的）'),h('div',{cls:'score'},S.names.map(x=>h('div',{},h('span',{},x),h('b',{},Object.hasOwn(S.scores,x)?S.scores[x]:0)))));
+ app.append(sc);
+ const bottom=card();
+ if(host)bottom.append(h('div',{cls:'row'},h('button',{onclick:()=>move(1,1)},'下一輪')),
+  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'改名單'),h('button',{cls:'ghost',onclick:()=>{S.r=1;S.q=1;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast()}},'重新開始')));
+ else bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render()}},'換人')));
+ bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},host?'關房、回首頁':'離開這個房間')));
+ app.append(bottom);
+}
+function leave(){if(!confirm(S.role==='host'?'確定要關房嗎？大家的手機會斷線。':'確定要離開這個房間嗎？'))return;
+ clearTimeout(retry);try{peer?.destroy()}catch(e){}peer=null;hostConn=null;conns.clear();got=false;
+ const names=S.names;S=fresh();S.names=names;save();history.replaceState(null,'',location.pathname);render()}
+// ---------- 開始 ----------
+(function start(){
+ try{const src=JSON.parse(localStorage.getItem(KEY)||'null');if(src&&typeof src==='object'){const f=fresh();for(const k in f)if(k in src)f[k]=src[k];
+  f.role=f.role==='host'||f.role==='player'?f.role:'';f.room=validRoom(f.room)?f.room:'';f.r=Math.max(1,parseInt(f.r)||1);f.q=Math.max(1,parseInt(f.q)||1);
+  if(!Array.isArray(f.names))f.names=fresh().names;f.names=f.names.slice(0,MAXN).map(x=>String(x??'').slice(0,MAXLEN));while(f.names.length<MINN)f.names.push('');
+  f.me=clean(f.me);if(typeof f.scores!=='object'||!f.scores||Array.isArray(f.scores))f.scores={};if(typeof f.done!=='object'||!f.done)f.done={};
+  if(!['mode','names','pick','play'].includes(f.phase))f.phase='mode';S=f}}catch(e){}
+ const qs=new URLSearchParams(location.search).get('room');const c=qs?qs.toUpperCase():'';
+ if(validRoom(c)&&!(S.role==='host'&&S.room===c)){if(S.role!=='player'||S.room!==c){S.role='player';S.room=c;S.me='';S.phase='pick'}}
+ if(!S.room&&S.phase!=='names')S.phase='mode';
+ if(S.role==='player'&&S.phase==='play')S.phase='pick';// 重新連上時先等名單
+ save();render();
+ if(typeof Peer==='undefined'){note('連線元件載入失敗，請重新整理。');return}
+ if(S.role==='host'&&S.room&&S.phase==='play')startHost();
+ if(S.role==='player'&&S.room)joinHost();
+})();
+}
+</script>
+</body>
+</html>
