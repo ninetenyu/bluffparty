@@ -167,7 +167,7 @@ const WORDS=[
 ];
 
 const app=document.getElementById('app');
-const MAXN=9,MINN=3,MAXLEN=12,PFX='xiashuo-dahui-';
+const MAXN=9,MINN=3,MAXLEN=12,PFX='xiashuo-dahui-';const TURN_URL='';let ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];let iceReady=!TURN_URL;const iceWait=TURN_URL?fetch(TURN_URL).then(r=>r.ok?r.json():null).then(a=>{if(Array.isArray(a)&&a.length)ICE=a.filter(x=>x&&x.urls).concat(ICE)}).catch(()=>{}).finally(()=>{iceReady=true}):Promise.resolve();const peerOpts=()=>({debug:0,config:{iceServers:ICE}});
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const KEY='xiashuo-live-v1';
 const fresh=()=>({phase:'mode',role:'',room:'',names:['','','',''],me:'',r:1,q:1,show:false,reveal:false,scores:{},done:{}});
@@ -195,9 +195,9 @@ function stateMsg(){return{t:'state',names:S.names,r:S.r,q:S.q}}
 function broadcast(){const m=stateMsg();for(const c of conns)if(c.open)try{c.send(m)}catch(e){}}
 function keepAwake(){try{navigator.wakeLock?.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(S.role==='host'&&S.phase==='play')keepAwake();if(peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}if(S.role==='player'&&(!hostConn||!hostConn.open))joinHost()}});
-function startHost(){
+function startHost(){if(!iceReady){iceWait.then(startHost);return}
  if(peer)return;setNet('wait');
- peer=new Peer(PFX+S.room,{debug:0});
+ peer=new Peer(PFX+S.room,peerOpts());
  peer.on('open',()=>{setNet('on');render()});
  peer.on('connection',c=>{
   if(conns.size>=20){c.on('open',()=>c.close());return}
@@ -212,9 +212,9 @@ function startHost(){
  });
 }
 function refreshNet(){const el=document.getElementById('net');if(el)el.textContent=netText()}
-function joinHost(){
+function joinHost(){if(!iceReady){iceWait.then(joinHost);return}
  clearTimeout(retry);
- if(!peer){peer=new Peer({debug:0});peer.on('open',()=>joinHost());peer.on('error',e=>{if(e.type==='peer-unavailable'){setNet('off');later()}else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setNet('off');later()}});peer.on('disconnected',()=>{setNet('off');setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(x){}},2000)});setNet('wait');return}
+ if(!peer){peer=new Peer(peerOpts());peer.on('open',()=>joinHost());peer.on('error',e=>{if(e.type==='peer-unavailable'){setNet('off');later()}else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){setNet('off');later()}});peer.on('disconnected',()=>{setNet('off');setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(x){}},2000)});setNet('wait');return}
  if(!peer.open){if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}later();return}
  if(hostConn&&hostConn.open)return;
  try{hostConn?.close()}catch(e){}
