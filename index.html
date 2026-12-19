@@ -14,7 +14,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--on);font:16px/1.
 button{font:inherit;font-weight:700;min-height:48px;border:0;border-radius:14px;padding:10px 18px;cursor:pointer;background:var(--acc);color:#1a1214;font-size:17px}
 button.ghost{background:transparent;color:inherit;border:2px solid currentColor}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button:disabled{opacity:.4}
+button:disabled{opacity:.4}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}
 input{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:2px solid #d8c9cc;padding:8px 12px;width:100%;background:#fff;color:#1a1214}
 </style>
 <style>
@@ -284,23 +284,23 @@ function render(){
  const move=(dr,dq)=>{if(!host)return;S.r=Math.max(1,S.r+dr);S.q=Math.max(1,S.q+dq);S.go=0;S.show=false;S.reveal=false;save();render();scrollTo(0,0);broadcast()};
  if(host){
   const link=linkFor(S.room);
-  app.append(card(h('h2',{},'你是主持人'),status(),h('p',{cls:'net',id:'miss'},missText()),h('p',{cls:'mut'},'大家打開同一個網址就會自動加入，也可以用下面的按鈕把連結傳出去。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
+  app.append(card(h('h2',{},'主持人操作'),status(),h('p',{cls:'net',id:'miss'},missText()),h('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px'},h('button',{style:'padding:10px 6px',onclick:()=>{S.go=(S.go||0)+1;S.show=true;S.until=Date.now()+S.sec*1000;save();broadcast();drawId()}},'① 大家看身分'),h('button',{cls:'ghost',style:'padding:10px 6px',onclick:()=>move(0,1)},'換一題'),h('button',{style:'padding:10px 6px',disabled:S.reveal?'':null,onclick:()=>{S.reveal=true;save();render();broadcast()}},S.reveal?'② 已公布':'② 公布答案'),h('button',{style:'padding:10px 6px',onclick:()=>move(1,1)},'③ 下一輪')),h('p',{cls:'mut'},'照 ①②③ 的順序按；有人知道這題就按「換一題」。分數在下面記。')));var setCard=(card(h('h2',{},'分享與設定'),h('p',{cls:'mut'},'大家打開同一個網址就會自動加入，也可以用下面的按鈕把連結傳出去。這支手機是主持人，螢幕請保持亮著、不要切到別的 App 太久。'),
    h('div',{cls:'row'},h('button',{onclick:async()=>{try{if(navigator.share){await navigator.share({title:'瞎說大會',text:'來玩瞎說大會',url:link});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);note('已複製連結。')}catch(e){note('請長按複製：'+link)}}},'分享連結')),(()=>{const lab=h('span',{},'看身分秒數：'+S.sec+' 秒');const ch=d=>{S.sec=Math.min(60,Math.max(5,S.sec+d));lab.textContent='看身分秒數：'+S.sec+' 秒';save();broadcast();if(!S.show)drawId()};return h('div',{cls:'row',style:'align-items:center'},h('button',{cls:'ghost','aria-label':'減少 5 秒',onclick:()=>ch(-5)},'－5'),lab,h('button',{cls:'ghost','aria-label':'增加 5 秒',onclick:()=>ch(5)},'＋5'))})()));
  }
  const top=[h('span',{cls:'tag'},'第 '+S.r+' 輪・第 '+S.q+' 題・我是 '+S.me),
   h('div',{cls:'mean',style:'font-size:24px;font-weight:900;text-align:center'},role==='judge'?'你是這輪的想想（猜題者），請先出聲！':'這輪的想想（猜題者）：'+nm(D.judge)),h('p',{cls:'mut'},'這輪的詞：'),h('div',{cls:'word'},WORDS[D.w][0])];
  if(!host)top.push(status());
  if(S.q>PERM.length)top.push(h('p',{cls:'mut'},'題庫 '+PERM.length+' 題都出過了，開始重複。'));
- const idBox=h('div',{});const DECOY=['這段字和答案無關，只是讓你看起來在讀東西。眼睛跟著字慢慢移動，等倒數結束再放下手機，表情保持自然，不要急著抬頭。','趁現在想一想：這個詞聽起來像動物、像成語、像古代的東西，還是像某種理論？先決定一個方向，等一下開口才不會卡住。','瞎掰小技巧：講得具體一點，加一個小細節或例子，會比講得含糊更像真的。語氣要肯定，不要邊講邊笑。','假裝你正在讀一段很長的解釋，可以微微點頭，像是「原來如此」。倒數結束之前不要放下手機，也不要偷看別人。','老實人現在正在讀答案，你也要讀得一樣久。等一下可以先說「這個我剛好知道」，再慢慢把解釋講完。'];const drawId=()=>{clearInterval(peek);const left0=Math.ceil((S.until-Date.now())/1000);if(!S.show||left0<=0){if(S.show){S.show=false;save()}idBox.replaceChildren(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;S.until=Date.now()+S.sec*1000;save();drawId()}},'看我的身分（'+S.sec+' 秒）')),host?h('div',{cls:'row'},h('button',{onclick:()=>{S.go=(S.go||0)+1;S.show=true;S.until=Date.now()+S.sec*1000;save();broadcast();drawId()}},'讓大家同時看身分（'+S.sec+' 秒）')):null,h('p',{cls:'mut'},host?'按「讓大家同時看身分」，所有人的手機會一起開始倒數，才看不出誰在讀答案。':'主持人會讓大家的手機同時顯示身分；需要的話也可以自己再看一次。'));return}const cd=h('span',{cls:'tag'},'請看著手機 '+left0+' 秒');const txt=role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，等一下現場掰一個像真的解釋！';idBox.replaceChildren(cd,h('div',{cls:'mean'},txt),role==='honest'?null:h('p',{cls:'mut'},DECOY[(S.r*7+S.q*3+me)%DECOY.length]));peek=setInterval(()=>{const l=Math.ceil((S.until-Date.now())/1000);if(l<=0)drawId();else cd.textContent='請看著手機 '+l+' 秒'},250)};drawId();top.push(idBox);
+ const idBox=h('div',{});const DECOY=['這段字和答案無關，只是讓你看起來在讀東西。眼睛跟著字慢慢移動，等倒數結束再放下手機，表情保持自然，不要急著抬頭。','趁現在想一想：這個詞聽起來像動物、像成語、像古代的東西，還是像某種理論？先決定一個方向，等一下開口才不會卡住。','瞎掰小技巧：講得具體一點，加一個小細節或例子，會比講得含糊更像真的。語氣要肯定，不要邊講邊笑。','假裝你正在讀一段很長的解釋，可以微微點頭，像是「原來如此」。倒數結束之前不要放下手機，也不要偷看別人。','老實人現在正在讀答案，你也要讀得一樣久。等一下可以先說「這個我剛好知道」，再慢慢把解釋講完。'];const drawId=()=>{clearInterval(peek);const left0=Math.ceil((S.until-Date.now())/1000);if(!S.show||left0<=0){if(S.show){S.show=false;save()}idBox.replaceChildren(h('div',{cls:'row'},h('button',{onclick:()=>{S.show=true;S.until=Date.now()+S.sec*1000;save();drawId()}},'看我的身分（'+S.sec+' 秒）')),h('p',{cls:'mut'},host?'按最上面的「大家看身分」，所有人的手機會一起開始倒數，才看不出誰在讀答案。':'主持人會讓大家的手機同時顯示身分；需要的話也可以自己再看一次。'));return}const cd=h('span',{cls:'tag'},'請看著手機 '+left0+' 秒');const txt=role==='judge'?'你是猜題者：聽大家解釋、追問，最後猜誰是老實人。':role==='honest'?'你是老實人！真正的意思是：'+WORDS[D.w][1]:'你是瞎掰人：你不知道答案，等一下現場掰一個像真的解釋！';idBox.replaceChildren(cd,h('div',{cls:'mean'},txt),role==='honest'?'':h('p',{cls:'mut'},DECOY[(S.r*7+S.q*3+me)%DECOY.length]));peek=setInterval(()=>{const l=Math.ceil((S.until-Date.now())/1000);if(l<=0)drawId();else cd.textContent='請看著手機 '+l+' 秒'},250)};drawId();top.push(idBox);
 
- if(host)top.push(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>move(0,1)},'有人知道這題，換一題')),h('p',{cls:'mut'},'大家的手機會跟著你換題。'));
+ if(host);
  else top.push(h('p',{cls:'mut'},'換題和下一輪由主持人控制，你的手機會自動跟上。'));
  app.append(card(...top));
 
 
 
- const sc=card(h('h2',{},'猜完了'),h('p',{cls:'mut'},host?'猜題者說出答案後再按，大家的手機會同時公布。':'猜題者說出答案後，由主持人公布。'));
- if(!S.reveal){if(host)sc.append(h('div',{cls:'row'},h('button',{onclick:()=>{S.reveal=true;save();render();broadcast()}},'公布答案給大家')));else sc.append(h('p',{cls:'mean'},'等主持人公布答案。'))}
+ const sc=card(h('h2',{},'猜完了'),h('p',{cls:'mut'},host?'猜題者說出答案後，按最上面的「公布答案」，大家的手機會同時公布。':'猜題者說出答案後，由主持人公布。'));
+ if(!S.reveal){if(host)sc.append(h('p',{cls:'mut'},'還沒公布。'));else sc.append(h('p',{cls:'mean'},'等主持人公布答案。'))}
  else{
   sc.append(h('p',{cls:'mut'},'猜題者（想想）：'+nm(D.judge)),h('div',{cls:'mean'},'老實人是 '+nm(D.honest)+'。「'+WORDS[D.w][0]+'」的意思：'+WORDS[D.w][1]),h('p',{cls:'mut'},'瞎掰人：'+A.filter((x,i)=>i+1!==D.judge&&i+1!==D.honest).join('、')+'。'));
   const key=S.r+'-'+S.q;
@@ -308,10 +308,10 @@ function render(){
 
 
  }
- const wn=S.names.filter(x=>Object.hasOwn(S.scores,x)&&S.scores[x]>=S.win);const setSc=(x,d)=>{S.scores[x]=Math.min(999,Math.max(-99,(Object.hasOwn(S.scores,x)?S.scores[x]:0)+d));save();render();broadcast()};const setWin=d=>{S.win=Math.min(99,Math.max(1,S.win+d));save();render();broadcast()};const sb=(lab,al,f)=>h('button',{cls:'ghost','aria-label':al,style:'min-height:40px;padding:0 14px',onclick:f},lab);sc.append(h('h2',{},'分數'),wn.length?h('div',{cls:'mean'},wn.join('、')+' 達到 '+S.win+' 分，獲勝！'):null,h('div',{cls:'score'},S.names.map(x=>h('div',{style:'align-items:center;gap:8px'},h('span',{style:'flex:1'},x),host?sb('－',x+' 減 1 分',()=>setSc(x,-1)):null,h('b',{},Object.hasOwn(S.scores,x)?S.scores[x]:0),host?sb('＋',x+' 加 1 分',()=>setSc(x,1)):null)),h('div',{style:'align-items:center;gap:8px'},h('span',{style:'flex:1'},'勝利分數'),host?sb('－','勝利分數減 1',()=>setWin(-1)):null,h('b',{},S.win),host?sb('＋','勝利分數加 1',()=>setWin(1)):null)),h('p',{cls:'mut'},host?'分數由主持人用 － 和 ＋ 記，大家的手機會同步。':'分數由主持人記，這裡會自動更新。'));
+ const wn=S.names.filter(x=>Object.hasOwn(S.scores,x)&&S.scores[x]>=S.win);const setSc=(x,d)=>{S.scores[x]=Math.min(999,Math.max(-99,(Object.hasOwn(S.scores,x)?S.scores[x]:0)+d));save();render();broadcast()};const setWin=d=>{S.win=Math.min(99,Math.max(1,S.win+d));save();render();broadcast()};const sb=(lab,al,f)=>h('button',{cls:'ghost','aria-label':al,style:'min-height:40px;padding:0 14px',onclick:f},lab);sc.append(h('h2',{},'分數'),wn.length?h('div',{cls:'mean'},wn.join('、')+' 達到 '+S.win+' 分，獲勝！'):'',h('div',{cls:'score'},S.names.map(x=>h('div',{style:'align-items:center;gap:8px'},h('span',{style:'flex:1'},x),host?sb('－',x+' 減 1 分',()=>setSc(x,-1)):null,h('b',{},Object.hasOwn(S.scores,x)?S.scores[x]:0),host?sb('＋',x+' 加 1 分',()=>setSc(x,1)):null)),h('div',{style:'align-items:center;gap:8px'},h('span',{style:'flex:1'},'勝利分數'),host?sb('－','勝利分數減 1',()=>setWin(-1)):null,h('b',{},S.win),host?sb('＋','勝利分數加 1',()=>setWin(1)):null)),h('p',{cls:'mut'},host?'分數由主持人用 － 和 ＋ 記，大家的手機會同步。':'分數由主持人記，這裡會自動更新。'));
  app.append(sc);
  const bottom=card();
- if(host)bottom.append(h('div',{cls:'row'},h('button',{onclick:()=>move(1,1)},'下一輪')),
+ if(host)app.append(setCard);if(host)bottom.append(
   h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{S.r=1;S.q=1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast()}},'重新開始')));
  else bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render();tellMe()}},'換人')));
  if(host)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'我不當主持人了')));else if(S.ok)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(confirm('確定要接手當主持人嗎？原本的主持人還在線上的話會接手失敗。'))toHost()}},'我來當主持人')));
