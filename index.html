@@ -273,7 +273,7 @@ function render(){
   const c=card(h('h2',{},'加入遊戲'),status());
   if(!got)c.append(h('p',{cls:'mean'},'正在等主持人的名單…主持人的手機要開著這個頁面、螢幕不要關。'));
   else{c.append(h('p',{cls:'mut'},'點你自己的名字：'));const p=picker(()=>S.names);c.append(p.box,h('div',{cls:'row'},h('button',{onclick:()=>{if(!S.names.includes(S.me)){note('請點一下你自己的名字。');return}S.phase='play';S.show=false;save();render();tellMe()}},'加入')))}
-  if(S.ok)c.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(!got||confirm('確定要接手當主持人嗎？原本的主持人還在線上的話會接手失敗。'))toHost()}},got?'我來當主持人':'現在沒有主持人，我來主持')));else if(!got)c.append(h('p',{cls:'mut'},'有主持人上線後會自動連上。想當主持人，要先請管理員在名單上把你設為「可主持」。'));
+  if(S.ok)c.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(!got)toHost();else ask('接手當主持人？','原本的主持人還在線上的話會接手失敗。',toHost)}},got?'我來當主持人':'現在沒有主持人，我來主持')));else if(!got)c.append(h('p',{cls:'mut'},'有主持人上線後會自動連上。想當主持人，要先請管理員在名單上把你設為「可主持」。'));
   app.append(c);return;
  }
  // play
@@ -312,12 +312,12 @@ function render(){
  if(host)tc.append(sc);else app.append(sc);
  const bottom=card();
  if(host)app.append(setCard);if(host)bottom.append(
-  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{if(!confirm('確定要重新開始嗎？所有人的分數會歸零。'))return;if(S.rand)S.rand=1+Math.floor(Math.random()*2000000000);S.r=1;S.q=S.q+1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast();note('已重新開始：分數歸零，回到第 1 輪，題目接著出新的。')}},'重新開始')));
+  h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='names';save();render()}},'管理玩家'),h('button',{cls:'ghost',onclick:()=>{ask('重新開始？','所有人的分數會歸零，回到第 1 輪，題目接著出新的。',()=>{if(S.rand)S.rand=1+Math.floor(Math.random()*2000000000);S.r=1;S.q=S.q+1;S.go=0;S.scores={};S.done={};S.show=false;S.reveal=false;save();render();broadcast();note('已重新開始，分數歸零。')})}},'重新開始')));
  else bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{S.phase='pick';save();render();tellMe()}},'換人')));
- if(host)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'我不當主持人了')));else if(S.ok)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{if(confirm('確定要接手當主持人嗎？原本的主持人還在線上的話會接手失敗。'))toHost()}},'我來當主持人')));
+ if(host)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:leave},'我不當主持人了')));else if(S.ok)bottom.append(h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>{ask('接手當主持人？','原本的主持人還在線上的話會接手失敗。',toHost)}},'我來當主持人')));
  app.append(bottom);
 }
-function stopNet(){clearTimeout(retry);try{if(peer)peer.destroy()}catch(e){}peer=null;hostConn=null;conns.clear();got=false;hostTry=0;setNet('off')}function toPlayer(msg){stopNet();S.role='player';S.room=ROOM;S.phase='pick';S.show=false;save();render();if(msg)note(msg);joinHost()}function toHost(){stopNet();S.role='host';S.room=ROOM;S.phase='names';save();render()}function leave(){if(S.role!=='host')return;if(!confirm('確定不當主持人了嗎？大家的手機會暫時斷線，直到有人接手。'))return;toPlayer();return;
+function ask(t,d,f){document.getElementById('ask')?.remove();const o=h('div',{id:'ask',role:'dialog','aria-modal':'true',style:'position:fixed;inset:0;z-index:9;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px'});const c=card(h('h2',{},t),h('p',{cls:'mut',style:'font-size:16px'},d),h('div',{cls:'row'},h('button',{cls:'ghost',onclick:()=>o.remove()},'取消'),h('button',{onclick:()=>{o.remove();f()}},'確定')));c.style.cssText='width:100%;max-width:420px;margin:0';o.append(c);o.addEventListener('click',e=>{if(e.target===o)o.remove()});document.body.append(o)}function stopNet(){clearTimeout(retry);try{if(peer)peer.destroy()}catch(e){}peer=null;hostConn=null;conns.clear();got=false;hostTry=0;setNet('off')}function toPlayer(msg){stopNet();S.role='player';S.room=ROOM;S.phase='pick';S.show=false;save();render();if(msg)note(msg);joinHost()}function toHost(){stopNet();S.role='host';S.room=ROOM;S.phase='names';save();render()}function leave(){if(S.role!=='host')return;ask('不當主持人了？','大家的手機會暫時斷線，直到有人接手。',()=>toPlayer());return;
  clearTimeout(retry);try{peer?.destroy()}catch(e){}peer=null;hostConn=null;conns.clear();got=false;
  const names=S.names;S=fresh();S.names=names;save();history.replaceState(null,'',location.pathname);render()}
 // ---------- 開始 ----------
